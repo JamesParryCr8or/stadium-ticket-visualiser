@@ -2,7 +2,7 @@ import '@fontsource-variable/inter/index.css'
 import './style.css'
 import {
   createIcons, Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
-  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair,
+  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight,
   Pencil, ArrowRight, Info, Check, X
 } from 'lucide'
 import { stands, inventory, groupAt, findBay, available, rowName, numbers } from './venue'
@@ -10,9 +10,10 @@ import { stands, inventory, groupAt, findBay, available, rowName, numbers } from
 const $ = sel => document.querySelector(sel)
 const $$ = sel => [...document.querySelectorAll(sel)]
 const icons = {Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
-  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, Pencil, ArrowRight, Info, Check, X}
+  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, Pencil, ArrowRight, Info, Check, X}
 createIcons({icons})
 let selected = findBay('M14'), row=9, seats=[7,8], currency='AUD', stage=0, seatView=false, viewer, toast
+let focusSeat=7
 const rates = {AUD:1, GBP:.51, USD:.66, NZD:1.1}
 const money = (n,decimals=0) => (currency==='GBP'?'£':'$') + (Math.round(n*rates[currency]*100)/100).toFixed(decimals)
 const summary = () => 'Row '+rowName(row)+' · Seat'+(seats.length>1?'s ':' ')+seats.join(', ')
@@ -59,6 +60,12 @@ function drawRows(){
       el.setAttribute('aria-label',el.title)
       el.textContent=n
       el.onclick=()=>{
+        if(chosen) {
+          focusSeat=n
+          showSeat()
+          setView(true)
+          return
+        }
         const group=groupAt(selected,r,seats.length,n,true)
         if(!group){
           note('There’s no space for '+seats.length+' together at '+key+'. Try another seat.')
@@ -66,6 +73,7 @@ function drawRows(){
         }
         row=r
         seats=group
+        focusSeat=n
         update()
       }
       line.append(el)
@@ -75,6 +83,20 @@ function drawRows(){
   }
   if(focused)root.querySelector('[data-key="'+focused+'"]')?.focus({preventScroll:true})
 }
+function showSeat(){
+  if(!seats.includes(focusSeat))focusSeat=seats[0]
+  $('#seat-caption span').textContent=selected.id+' · Row '+rowName(row)+' · Seat '+focusSeat
+  $('#prev-seat').hidden=$('#next-seat').hidden=seats.length<2
+  $('.view-title span').textContent='View from seat '+focusSeat
+  $('.preview').setAttribute('aria-label','View from '+$('#seat-caption span').textContent)
+  viewer?.choose(selected,row,focusSeat)
+}
+function compareSeat(delta){
+  focusSeat=seats[(seats.indexOf(focusSeat)+delta+seats.length)%seats.length]
+  showSeat()
+}
+$('#prev-seat').onclick=()=>compareSeat(-1)
+$('#next-seat').onclick=()=>compareSeat(1)
 function update() {
   $('#count').value=seats.length
   $('#less').disabled=seats.length===1
@@ -84,14 +106,12 @@ function update() {
   $('#row').replaceChildren(...numbers(selected.rows).map(n=>new Option(rowName(n-1),n-1)))
   $('#row').value=row
   $('#row-text').textContent=rowName(row)
-  $('#seat-caption').textContent=selected.id+' · Row '+rowName(row)+' · Seat '+seats[0]
-  $('.preview').setAttribute('aria-label','View from '+$('#seat-caption').textContent)
   $('#which').textContent=summary()
   $('#unit').textContent=money(selected.price,currency==='AUD'?0:2)+' × '+seats.length
   for(const el of $$('.sum')) el.innerHTML='<small>'+currency+'</small> '+money(selected.price*seats.length,2)
   for(const el of $$('.receipt')) el.innerHTML='<h3>Australia vs New Zealand</h3><p>Boxing Day Test · Day 1<br>Sat, 26 Dec 2026 · 10:30 am<br>Melbourne Cricket Ground</p><hr><strong>'+selected.stand+' · '+selected.id+'</strong><p>'+summary()+'</p><div class="between"><span>'+seats.length+' ticket'+(seats.length===1?'':'s')+'</span><strong>'+currency+' '+money(selected.price*seats.length,2)+'</strong></div>'
   drawRows()
-  viewer?.choose(selected,row,seats[0])
+  showSeat()
 }
 
 function resizeGroup(count) {
@@ -104,6 +124,7 @@ function changeBay(bay) {
   selected=bay
   row=Math.min(row,bay.rows-1)
   seats=groupAt(bay,row,seats.length,(bay.count+1)/2)
+  focusSeat=seats[0]
   update()
 }
 function setView(yes) {

@@ -155,9 +155,44 @@ export function addBowl(scene) {
   }
 }
 
+// A curved moulded shell shared by all the visible seat backs.
+function shellGeometry() {
+  const shape=new T.Shape()
+  shape.moveTo(-.18,0)
+  shape.lineTo(-.224,.36)
+  shape.quadraticCurveTo(-.235,.448,-.158,.47)
+  shape.quadraticCurveTo(0,.495,.158,.47)
+  shape.quadraticCurveTo(.235,.448,.224,.36)
+  shape.lineTo(.18,0)
+  shape.closePath()
+  const geo=new T.ExtrudeGeometry(shape,{
+    depth:.035,curveSegments:3,bevelSegments:2,bevelThickness:.01,bevelSize:.009
+  })
+  const pos=geo.attributes.position
+  for(let i=0;i<pos.count;i++){
+    pos.setZ(i,pos.getZ(i)+pos.getY(i)*.16-pos.getX(i)**2*1.26)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
 function buildNearSeats(bay, group) {
   // Full chairs close to the camera. The textured distant tiers share this spacing.
-  const steps=new Panels(), chairs=new Beams()
+  const steps=new Panels(), chairs=new Beams(), labels=new Panels(), shells=[]
+  const numbers=texture(2304,128,(ctx,w,h)=>{
+    ctx.fillStyle='#f3f6fa'
+    ctx.font='bold 70px Arial'
+    ctx.textAlign='center'
+    for(let i=0;i<18;i++){
+      const x=i*128+64
+      ctx.fillStyle='#d9e7f4'
+      ctx.beginPath()
+      ctx.arc(x,64,58,0,Math.PI*2)
+      ctx.fill()
+      ctx.fillStyle='#243654'
+      ctx.fillText(i+1,x,89)
+    }
+  })
   for (const b of bays) {
     if(b.letter!==bay.letter || Math.cos(b.angle-bay.angle)<.957) continue
     const a=b.angle-step*.432, c=b.angle+step*.432
@@ -175,13 +210,16 @@ function buildNearSeats(bay, group) {
         chairs.add(p(0,.02),p(0,.44),.09,0x44515c)
         chairs.add(p(.02,.42,-w),p(.02,.42,w),.16,color)
         chairs.add(p(.14,.4,-w),p(.14,.4,w),.14,color)
-        for(let j=0;j<4;j++){
-          const d=.196+j*.017, h=.5+j*.115
-          chairs.add(p(d,h,-w),p(d,h,w),.124,color)
-        }
-        chairs.add(p(.249,.9,-w),p(.249,.9,w),.041,0x88b1d2)
+        const back=new T.Matrix4().makeRotationY(Math.PI/2-theta)
+        back.setPosition(...p(.185,.438))
+        shells.push([back,color])
+        const stamp=(s,h)=>p(.236+h*.16,.438+h,s)
+        labels.quad([stamp(.037,.333),stamp(-.037,.333),stamp(-.037,.407),stamp(.037,.407)],
+          0xffffff,0xffffff,1/18,1,(n-1)/18)
       }
     }
   }
-  group.add(steps.mesh(),chairs.mesh())
+  const backs=new T.InstancedMesh(shellGeometry(),new T.MeshPhongMaterial({shininess:23,specular:0x333b46}),shells.length)
+  shells.forEach(([m,c],i)=>{backs.setMatrixAt(i,m);backs.setColorAt(i,c)})
+  group.add(steps.mesh(),chairs.mesh(),backs,labels.mesh({map:numbers,alphaTest:.55}))
 }

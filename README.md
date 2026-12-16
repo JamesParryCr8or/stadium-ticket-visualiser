@@ -1,6 +1,10 @@
 # Seatwise
 
-A Three.js ticket checkout prototype for the Boxing Day Test at the Melbourne Cricket Ground. Explore the ground by dragging, pick a public bay using a price marker or the Section menu, and choose one to six adjacent seats. Click **View from seat** to fly down to the first selected seat. Switch back with **Stadium**.
+[Open the live demo](https://jamesparrycr8or.github.io/stadium-ticket-visualiser/) · [View from M14](screenshots/seat-view.jpg) · [View from Q32](screenshots/upper-tier.jpg)
+
+![Stadium overview with 3D seat selection](screenshots/stadium.jpg)
+
+A Three.js ticket checkout prototype for the Boxing Day Test at the Melbourne Cricket Ground. Explore the ground by dragging, pick a public bay using a price marker or the Section menu, and choose one to six adjacent seats. Click **View from seat** to fly down to the selected seat. Use the arrows next to the seat number to compare views within a group. Switch back with **Stadium**.
 
 ## Run locally
 
@@ -18,3 +22,7 @@ Use Node.js 22.12 or later. Run `npm ci`, then `npm run dev`. Open the address p
 The location and fixture follow the [MCG event listing](https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand). Stand positions, tiers and row ranges were informed by the [MCG seating guide](https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps) and [Boxing Day Test map](https://www.mcg.org.au/globalassets/global-media/files/mcg/plan-a-visit/seating-and-tickets/seating-maps/2026/mcg-seating-map_boxing-day-test-australia-v-new-zealand-2026-27.pdf). The [lighting guide](https://www.mcg.org.au/about/stadium-operations/light-towers) and [Aerometrex aerial photo](https://www.flickr.com/photos/aerometrex/6421335383/sizes/) informed the architecture.
 
 This independent visualisation uses estimated geometry. Views and seat numbers are indicative. Prices, availability and exchange rates are sample data. For actual tickets and seating information use the MCG website.
+
+## Publishing
+
+GitHub Pages serves the root of the separate `gh-pages` branch. The source is on `main`. To publish changes, build the project, copy the contents of `dist` into a checkout of `gh-pages` with its `.nojekyll` file intact, then commit and push that branch. A push to `main` alone does not update the site.

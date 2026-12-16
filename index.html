@@ -52,7 +52,11 @@
         <button id="expand" title="Expand viewer" aria-label="Expand viewer"><i data-lucide="maximize"></i></button>
       </div>
     </div>
-    <div id="seat-caption" hidden></div>
+    <div id="seat-caption" hidden>
+      <button id="prev-seat" aria-label="Previous selected seat"><i data-lucide="chevron-left"></i></button>
+      <span aria-live="polite"></span>
+      <button id="next-seat" aria-label="Next selected seat"><i data-lucide="chevron-right"></i></button>
+    </div>
   </section>
   <aside aria-label="Ticket reservation">
     <section id="selection" class="step">
@@ -66,7 +70,7 @@
       </div>
       <button class="preview" aria-label="View from seat">
         <canvas id="preview"></canvas>
-        <span class="view-title"><i data-lucide="eye"></i>View from seat</span>
+        <span class="view-title"><i data-lucide="eye"></i><span>View from seat</span></span>
         <i data-lucide="expand"></i>
       </button>
       <div class="fields">
@@ -113,7 +117,7 @@
   <div class="between"><h2 id="help-title">Choosing your seats</h2><button id="close" aria-label="Close"><i data-lucide="x"></i></button></div>
   <h3>Explore the ground</h3><p>Drag to rotate. Pinch, scroll or use the zoom buttons to move closer. The price markers show a selection of bays. Pick any public bay in the Section menu.</p>
   <h3>Sit together</h3><p>Choose up to six tickets. Tap an available seat to move your group together, or change the row using the menu. The grid shows five rows at a time.</p>
-  <h3>Check the view</h3><p>Tap the preview to fly to the first selected seat. Drag to look around. Choose Stadium to return.</p>
+  <h3>Check the view</h3><p>Tap the preview to fly to your seat. Drag to look around. For a group, use the arrows beside the seat number to compare views. Choose Stadium to return.</p>
   <p class="fine">This demo uses an approximate 3D model based on the <a href="https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps" target="_blank" rel="noreferrer">MCG seating plan</a>. Sightlines, seat numbers, prices, currency conversions and availability are illustrative. For official tickets visit the <a href="https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand" target="_blank" rel="noreferrer">MCG event page</a>.</p>
 </dialog>
 <div role="status" id="message" hidden></div>
