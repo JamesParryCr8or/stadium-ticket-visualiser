@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f7fb"/>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <title>Seatwise · Australia vs New Zealand at the MCG</title>
-  <script type="module" crossorigin src="./assets/index-TvE-Jju9.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-n8zeThG3.css">
+  <script type="module" crossorigin src="./assets/index-DgcaE6tO.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DPGjsIk-.css">
 </head>
 <body>
 <header class="top">
@@ -35,7 +35,7 @@
       </div>
     </div>
     <div class="arena">
-      <canvas tabindex="0" id="map" aria-label="3D view of the Melbourne Cricket Ground. Click a numbered chair or use the seat grid to jump to a seat. Drag or use arrow keys to rotate. Use plus and minus to zoom."></canvas>
+      <canvas tabindex="0" id="map" aria-label="3D Melbourne Cricket Ground. Drag to look around. Arrow keys rotate the stadium or move between seats in seat view. Use plus and minus to zoom."></canvas>
       <div id="pins"></div>
       <div id="loading"><img src="./mark.svg" width="40" height="40" alt="">Loading stadium…</div>
     </div>
@@ -54,11 +54,24 @@
         <button id="expand" title="Expand viewer" aria-label="Expand viewer"><i data-lucide="maximize"></i></button>
       </div>
     </div>
-    <div id="seat-caption" hidden>
-      <button id="prev-seat" aria-label="Previous selected seat"><i data-lucide="chevron-left"></i></button>
-      <span aria-live="polite"></span>
-      <button id="next-seat" aria-label="Next selected seat"><i data-lucide="chevron-right"></i></button>
-      <button id="return-seat" hidden>Back to my seats</button>
+    <div id="seat-caption" hidden role="group" aria-label="Seat navigation">
+      <div id="seat-pad">
+        <button id="prev-seat" data-direction="left" aria-label="Seat to the left" title="Seat to the left"><i data-lucide="chevron-left"></i></button>
+        <div class="seat-info" aria-live="polite" aria-atomic="true">
+          <span id="seat-label"></span>
+          <div id="seat-status"></div>
+        </div>
+        <button id="next-seat" data-direction="right" aria-label="Seat to the right" title="Seat to the right"><i data-lucide="chevron-right"></i></button>
+        <div class="row-directions">
+          <button data-direction="up" aria-label="Row towards the pitch" title="Towards the pitch"><i data-lucide="chevron-up"></i></button>
+          <button data-direction="down" aria-label="Row away from the pitch" title="Away from the pitch"><i data-lucide="chevron-down"></i></button>
+        </div>
+      </div>
+      <div class="seat-options">
+        <div class="move-guide"><i data-lucide="move"></i><span class="desktop-guide">Arrow keys to move</span><span class="mobile-guide">Swipe to move</span></div>
+        <button id="skip-taken" role="switch" aria-checked="false" title="Skip seats that cannot fit your group when using arrows or swiping">Skip unavailable<b></b></button>
+      </div>
+      <button id="return-seat" hidden><i data-lucide="undo-2"></i>Back to my seats</button>
     </div>
   </section>
   <aside aria-label="Ticket reservation">
@@ -93,7 +106,7 @@
         <div class="between ticket"><span><i data-lucide="armchair"></i><span id="which"></span></span><span id="unit"></span></div>
         <div class="between total"><span>Total</span><strong class="sum" aria-live="polite"></strong></div>
       </div>
-      <button class="cta" id="checkout">Continue to checkout<i data-lucide="arrow-right"></i></button>
+      <button class="cta" id="checkout"><span>Continue to checkout</span><i data-lucide="arrow-right"></i></button>
     </section>
     <section id="details" class="step" hidden>
       <div class="between"><h2>Checkout</h2><button class="link edit"><i data-lucide="pencil"></i>Edit seats</button></div>
@@ -118,9 +131,9 @@
 </main>
 <dialog id="instructions" aria-labelledby="help-title">
   <div class="between"><h2 id="help-title">Choosing your seats</h2><button id="close" aria-label="Close"><i data-lucide="x"></i></button></div>
-  <h3>Explore the ground</h3><p>Drag to rotate. Pinch, scroll or use the zoom buttons to move closer. The price markers show a selection of bays. Pick any public bay in the Section menu.</p>
-  <h3>Sit together</h3><p>Choose up to six tickets. Tap an available seat to move your group together, or change the row using the menu. The grid shows five rows at a time.</p>
-  <h3>Check the view</h3><p>Tap a seat in the grid or a numbered chair in the 3D view to jump there. If the seat is taken or your group won’t fit, you can preview it without changing your tickets. Drag to look around or use the arrows to compare your seats.</p>
+  <h3>Explore the ground</h3><p>Choose a section, then tap any seat in the grid or a numbered chair in the 3D view. Blue seats are available. Grey seats and reserved sections are open for previews only.</p>
+  <h3>Move between seats</h3><p>Use the arrow keys or swipe on the seat number panel. Up moves towards the pitch. Moving past the edge wraps to the opposite end of the row or section. Drag the stadium itself to look around.</p>
+  <h3>Sit together</h3><p>Choose up to six tickets. Turn on <strong>Skip unavailable</strong> to move only between seats with space for your group. You can still tap any seat to preview it. Choose <strong>Back to my seats</strong> to restore your last bookable selection.</p>
   <p class="fine">This demo uses an approximate 3D model based on the <a href="https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps" target="_blank" rel="noreferrer">MCG seating plan</a>. Sightlines, seat numbers, prices, currency conversions and availability are illustrative. For official tickets visit the <a href="https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand" target="_blank" rel="noreferrer">MCG event page</a>.</p>
 </dialog>
 <div role="status" id="message" hidden></div>
