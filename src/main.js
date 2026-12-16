@@ -2,19 +2,22 @@ import '@fontsource-variable/inter/index.css'
 import './style.css'
 import {
   createIcons, Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
-  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight,
+  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, ChevronUp, Undo2, Move,
   Pencil, ArrowRight, Info, Check, X
 } from 'lucide'
-import { stands, inventory, groupAt, findBay, available, rowName, numbers } from './venue'
+import {bindSeatNavigation} from './seatNavigation.js'
+import { stands, bays, groupAt, findBay, available, rowName, numbers } from './venue'
 
 const $ = sel => document.querySelector(sel)
 const $$ = sel => [...document.querySelectorAll(sel)]
 const icons = {Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
-  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, Pencil, ArrowRight, Info, Check, X}
+  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, ChevronUp, Undo2, Move, Pencil, ArrowRight, Info, Check, X}
 createIcons({icons})
 let selected = findBay('M14'), row=9, seats=[7,8], currency='AUD', stage=0, seatView=false, viewer, toast
 let focusSeat=7
-let inspecting=false
+let quantity=2
+let lastChoice
+const currentPlace=()=>({bay:selected,row,number:focusSeat})
 const rates = {AUD:1, GBP:.51, USD:.66, NZD:1.1}
 const money = (n,decimals=0) => (currency==='GBP'?'£':'$') + (Math.round(n*rates[currency]*100)/100).toFixed(decimals)
 const summary = () => 'Row '+rowName(row)+' · Seat'+(seats.length>1?'s ':' ')+seats.join(', ')
@@ -30,15 +33,15 @@ function populate(){
   for(const stand of stands){
     const group=document.createElement('optgroup')
     group.label=stand
-    const list=inventory.filter(b=>b.stand===stand).sort((a,b)=>a.letter.localeCompare(b.letter)||a.num-b.num)
+    const list=bays.filter(b=>b.stand===stand).sort((a,b)=>a.letter.localeCompare(b.letter)||a.num-b.num)
     if(!list.length)continue
-    for(const b of list) group.append(new Option(b.id+' · Level '+b.name+' · '+money(b.price),b.id))
+    for(const b of list) group.append(new Option(b.id+' · Level '+b.name+' · '+(b.price?money(b.price):'Preview only'),b.id))
     $('#bay').append(group)
   }
 }
 function drawRows(){
   const root=$('#chairs')
-  const focused=document.activeElement?.dataset?.key
+  const focused=root.contains(document.activeElement)
   root.replaceChildren()
   root.style.setProperty('--seats',selected.count)
   const first=Math.min(selected.rows-5,Math.max(0,row-2))
@@ -51,13 +54,14 @@ function drawRows(){
     for(const n of numbers(selected.count)){
       const el=document.createElement('button')
       const busy=!available(selected,r,n)
-      const chosen=row===r&&seats.includes(n)
+      const chosen=row===r&&seats?.includes(n)
+      const current=row===r&&focusSeat===n
       const key=rowName(r)+n
       el.dataset.key=key
       el.setAttribute('aria-pressed',chosen)
-      el.disabled=busy
       el.className=busy?'taken':chosen?'chosen':''
-      el.title='Row '+rowName(r)+', seat '+n+(busy?' (unavailable)':'')
+      if(current)el.setAttribute('aria-current','true')
+      el.title='Row '+rowName(r)+', seat '+n+(busy?' (unavailable, preview only)':'')
       el.setAttribute('aria-label',el.title)
       el.textContent=n
       el.onclick=()=>jumpTo({bay:selected,row:r,number:n})
@@ -66,90 +70,94 @@ function drawRows(){
     line.append(letter.cloneNode(true))
     root.append(line)
   }
-  if(focused)root.querySelector('[data-key="'+focused+'"]')?.focus({preventScroll:true})
+  if(focused)root.querySelector('[aria-current]')?.focus({preventScroll:true})
 }
 function labelFor({bay,row,number}){
   return bay.id+' · Row '+rowName(row)+' · Seat '+number
 }
 function groupFor({bay,row:r,number}){
-  if(bay===selected && r===row && seats.includes(number))return seats
-  return groupAt(bay,r,seats.length,number,true)
+  if(bay===selected && row===r && seats?.length===quantity && seats.includes(number))return seats
+  return groupAt(bay,r,quantity,number,true)
+}
+function statusFor({bay,row,number},group){
+  if(!bay.price)return 'Preview only'
+  if(!available(bay,row,number))return 'Sold'
+  return group?'Available':'Group won’t fit'
 }
 function seatHint(place){
-  return labelFor(place)+(groupFor(place)?'':' · View only')
+  return labelFor(place)+' · '+statusFor(place,groupFor(place))
 }
 function jumpTo(place){
   if(stage)return
-  const {bay,row:r,number}=place
-  const group=groupFor(place)
-  if(group){
-    selected=bay
-    row=r
-    seats=group
-    focusSeat=number
-    update()
-  }else if(viewer){
-    // Leave the order and its thumbnail intact while exploring a view-only chair.
-    inspecting=true
-    $('#seat-caption span').textContent=labelFor(place)
-    $('#prev-seat').hidden=$('#next-seat').hidden=true
-    $('#return-seat').hidden=false
-    viewer.choose(bay,r,number,true)
-    note((available(bay,r,number)?'Your group won’t fit here.':'This seat is unavailable.')+' Preview only. Your tickets are unchanged.')
-  }
+  seats=groupFor(place)
+  selected=place.bay
+  row=place.row
+  focusSeat=place.number
+  update()
   setView(true)
 }
-function showSeat(){
-  if(inspecting)$('#message').hidden=true
-  inspecting=false
-  $('#return-seat').hidden=true
-  if(!seats.includes(focusSeat))focusSeat=seats[0]
-  $('#seat-caption span').textContent=labelFor({bay:selected,row,number:focusSeat})
-  $('#prev-seat').hidden=$('#next-seat').hidden=seats.length<2
-  $('.view-title span').textContent='View from seat '+focusSeat
-  $('.preview').setAttribute('aria-label','View from '+$('#seat-caption span').textContent)
-  viewer?.choose(selected,row,focusSeat)
+bindSeatNavigation({
+  state:()=>({place:currentPlace(),quantity,active:seatView&&!stage}),
+  jumpTo,note
+})
+$('#return-seat').onclick=()=>{
+  if(!lastChoice||stage)return
+  selected=lastChoice.bay
+  row=lastChoice.row
+  focusSeat=lastChoice.number
+  seats=lastChoice.seats
+  quantity=seats.length
+  update()
 }
-function compareSeat(delta){
-  focusSeat=seats[(seats.indexOf(focusSeat)+delta+seats.length)%seats.length]
-  showSeat()
-}
-$('#prev-seat').onclick=()=>compareSeat(-1)
-$('#next-seat').onclick=()=>compareSeat(1)
-$('#return-seat').onclick=showSeat
 function update() {
-  $('#count').value=seats.length
-  $('#less').disabled=seats.length===1
-  $('#more').disabled=seats.length===6
+  const place=currentPlace()
+  const status=statusFor(place,seats)
+  if(seats)lastChoice={...place,seats}
+  $('#seat-label').textContent=labelFor(place)
+  $('#seat-status').textContent=status
+  $('#seat-caption').classList.toggle('unavailable',!seats)
+  $('#return-seat').hidden=!!seats||!lastChoice
+  $('.view-title span').textContent='View from seat '+focusSeat
+  $('.preview').setAttribute('aria-label','View from '+labelFor(place)+', '+status)
+  $('#count').value=quantity
+  $('#less').disabled=quantity===1
+  $('#more').disabled=quantity===6
   $('#bay').value=selected.id
   $('#bay-text').innerHTML='<strong>'+selected.id+'</strong> <em>·</em> '+selected.stand
-  $('#row').replaceChildren(...numbers(selected.rows).map(n=>new Option(rowName(n-1),n-1)))
+  if($('#row').options.length!==selected.rows){
+    $('#row').replaceChildren(...numbers(selected.rows).map(n=>new Option(rowName(n-1),n-1)))
+  }
   $('#row').value=row
   $('#row-text').textContent=rowName(row)
-  $('#which').textContent=summary()
-  $('#unit').textContent=money(selected.price,currency==='AUD'?0:2)+' × '+seats.length
-  for(const el of $$('.sum')) el.innerHTML='<small>'+currency+'</small> '+money(selected.price*seats.length,2)
-  for(const el of $$('.receipt')) el.innerHTML='<h3>Australia vs New Zealand</h3><p>Boxing Day Test · Day 1<br>Sat, 26 Dec 2026 · 10:30 am<br>Melbourne Cricket Ground</p><hr><strong>'+selected.stand+' · '+selected.id+'</strong><p>'+summary()+'</p><div class="between"><span>'+seats.length+' ticket'+(seats.length===1?'':'s')+'</span><strong>'+currency+' '+money(selected.price*seats.length,2)+'</strong></div>'
+  $('#checkout').disabled=!seats
+  $('#checkout span').textContent=seats?'Continue to checkout':
+    available(selected,row,focusSeat)?'No room for '+quantity+' together':'Seat unavailable'
+  $('#checkout svg').style.display=seats?'':'none'
+  $('#which').textContent=seats?summary():'Row '+rowName(row)+' · Seat '+focusSeat
+  $('#unit').textContent=seats?money(selected.price,currency==='AUD'?0:2)+' × '+quantity:status
+  for(const el of $$('.sum'))el.innerHTML=seats?'<small>'+currency+'</small> '+money(selected.price*quantity,2):'—'
+  if(seats){
+    for(const el of $$('.receipt')) el.innerHTML='<h3>Australia vs New Zealand</h3><p>Boxing Day Test · Day 1<br>Sat, 26 Dec 2026 · 10:30 am<br>Melbourne Cricket Ground</p><hr><strong>'+selected.stand+' · '+selected.id+'</strong><p>'+summary()+'</p><div class="between"><span>'+seats.length+' ticket'+(seats.length===1?'':'s')+'</span><strong>'+currency+' '+money(selected.price*seats.length,2)+'</strong></div>'
+  }
   drawRows()
-  showSeat()
+  viewer?.choose(selected,row,focusSeat)
 }
 
 function resizeGroup(count) {
-  const center=(seats[0]+seats.at(-1))/2
-  seats=groupAt(selected,row,count,center)
+  quantity=count
+  seats=groupFor(currentPlace())
   update()
 }
 function changeBay(bay) {
   if(stage)return
   selected=bay
   row=Math.min(row,bay.rows-1)
-  seats=groupAt(bay,row,seats.length,(bay.count+1)/2)
-  focusSeat=seats[0]
+  seats=groupAt(bay,row,quantity,(bay.count+1)/2)
+  focusSeat=seats?.[0]??Math.ceil(bay.count/2)
   update()
 }
 function setView(yes) {
   if(!viewer){seatView=yes;return}
-  if(!yes && inspecting)showSeat()
   seatView=yes
   document.body.classList.toggle('pov',yes)
   $('#overview').setAttribute('aria-pressed',!yes)
@@ -169,7 +177,7 @@ function expand(){
   createIcons({icons})
 }
 function step(index) {
-  if(inspecting)showSeat()
+  if(index && !seats)return
   stage=index
   if(seatView)$('.touch-hint span').textContent=stage?'Drag to look around':'Drag to look · Click a seat to jump'
   document.body.classList.toggle('locked',!!stage)
@@ -187,10 +195,15 @@ function step(index) {
   viewer?.refresh()
 }
 
-$('#less').onclick=()=>resizeGroup(seats.length-1)
-$('#more').onclick=()=>resizeGroup(seats.length+1)
+$('#less').onclick=()=>resizeGroup(quantity-1)
+$('#more').onclick=()=>resizeGroup(quantity+1)
 $('#bay').onchange=e=>changeBay(findBay(e.target.value))
-$('#row').onchange=e=>{row=+e.target.value;resizeGroup(seats.length)}
+$('#row').onchange=e=>{
+  row=+e.target.value
+  seats=groupAt(selected,row,quantity,focusSeat,seatView)
+  if(seats&&!seats.includes(focusSeat))focusSeat=seats[0]
+  update()
+}
 $('#currency').onchange=e=>{
   currency=e.target.value
   $('#currency-label').textContent=currency
@@ -202,7 +215,7 @@ $('#currency').onchange=e=>{
 $('#help').onclick=()=>$('#instructions').showModal()
 $('#close').onclick=()=>$('#instructions').close()
 $('#instructions').onclick=e=>{if(e.target===$('#instructions') && !$('#instructions').matches(':hover'))$('#instructions').close()}
-$('.preview').onclick=()=>{if(inspecting)showSeat();if(seatView)viewer?.reset();setView(true)}
+$('.preview').onclick=()=>{if(seatView)viewer?.reset();setView(true)}
 $('#overview').onclick=()=>setView(false)
 $('#perspective').onclick=()=>setView(true)
 $('#zoom-in').onclick=()=>viewer?.magnify(1.2)
@@ -226,7 +239,7 @@ $('#again').onclick=()=>{
   step(0)
   setView(false)
   row=9
-  seats=[7,8]
+  quantity=2
   changeBay(findBay('M14'))
   viewer?.reset()
   window.scrollTo({top:0})

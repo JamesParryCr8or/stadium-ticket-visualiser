@@ -6,7 +6,9 @@
 
 A Three.js ticket checkout prototype for the Boxing Day Test at the Melbourne Cricket Ground. Explore the ground by dragging, pick a public bay using a price marker or the Section menu, and choose one to six adjacent seats. Click any available seat in the grid or **View from seat** to enter the 3D view.
 
-Click or tap a numbered chair in the scene to jump to that exact spot. Your group moves together if it fits. Otherwise you can still inspect the view and use **Back to my seats** to return without changing your tickets. The arrows next to the seat number compare views within your group. Switch back to the overview with **Stadium**.
+Click or tap a numbered chair or a seat in the grid to jump to that exact spot. Blue seats are available and grey seats are unavailable. The Section menu also includes reserved areas for viewing. Checkout is disabled for sold seats, reserved areas and seats without room for your group. Choose **Back to my seats** to restore your last bookable selection.
+
+In **Seat view**, use the arrow keys, the four on-screen arrows or a swipe on the seat panel. Up moves towards the pitch and down moves away. At the edge, movement wraps within the section. Turn on **Skip unavailable** to navigate only between seats that can fit your group. Direct taps still preview any chair. Drag the stadium itself to look around.
 
 ## Run locally
 

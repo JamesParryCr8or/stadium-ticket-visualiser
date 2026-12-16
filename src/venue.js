@@ -65,3 +65,18 @@ export function groupAt(bay, row, quantity, anchor, requireAnchor = false) {
   const distance = seats => Math.abs(seats[0] + (quantity - 1) * .5 - anchor)
   return choices.sort((a,b) => distance(a)-distance(b))[0]
 }
+
+export function moveSeat({bay,row,number}, direction, quantity, availableOnly = false) {
+  const dr = direction === 'up' ? -1 : direction === 'down' ? 1 : 0
+  const dn = direction === 'left' ? -1 : direction === 'right' ? 1 : 0
+  if (!dr && !dn) return null
+
+  // Walk at most one circuit, never treating the starting seat as a move.
+  const limit = dr ? bay.rows : bay.count
+  for (let i = 1; i < limit; i++) {
+    row = (row + dr + bay.rows) % bay.rows
+    number = (number - 1 + dn + bay.count) % bay.count + 1
+    if (!availableOnly || groupAt(bay,row,quantity,number,true)) return {bay,row,number}
+  }
+  return null
+}

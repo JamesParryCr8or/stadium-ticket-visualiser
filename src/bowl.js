@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {bays, step, xyz, seatPosition} from './venue.js'
+import {available, bays, step, xyz, seatPosition} from './venue.js'
 import {Panels, Beams, texture, shade} from './architecture.js'
 
 function seatPattern() {
@@ -211,7 +211,8 @@ export function buildNearSeats(bay, group, numbers) {
       for(let n=1;n<=b.count;n++){
         const {theta,xyz:[x,_,z]}=seatPosition(b,i,n)
         const p=(d,h,t=0)=>[x+d*Math.cos(theta)-t*Math.sin(theta),y+.72+h,z+d*Math.sin(theta)+t*Math.cos(theta)]
-        const color = shade([0x5690bb,0x639bc7,0x6a9dc2,0x4c84b0][(n+i*3)%4],dark)
+        const paint=available(b,i,n)?[0x518ee1,0x4887d9,0x5996e0,0x4483cc][(n+i*3)%4]:0xa4abb3
+        const color=shade(paint,dark)
         const w = (r-6)*step*.39/b.count
         const seat={bay:b,row:i,number:n}
         locations.push(seat)

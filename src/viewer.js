@@ -73,7 +73,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
   hint.className='chair-hint'
   hint.hidden=true
   canvas.after(hint)
-  let hoverFrame=0, previewOnly=false
+  let hoverFrame=0
   let w,h,raf,needPreview=true
   let selected, row, seat, pov=false, progress=0, start=0, target=0, previous=0
   let yaw, elevation, zoom, pan, tilt, lens
@@ -106,7 +106,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
       const el = document.createElement('button')
       el.type='button'
       el.className='pin'+(b===selected?' picked':'')
-      el.textContent=money(b.price)
+      el.textContent=b.price?money(b.price):b.id
       el.setAttribute('aria-label', b===selected?'View from section '+b.id:'Select section '+b.id+', '+el.textContent+' per ticket')
       el.title = b.id+' · '+b.stand
       el.addEventListener('click',()=> b===selected ? onView(true) : onSelect(b))
@@ -177,7 +177,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
     const dpr=Math.min(2,Math.max(1.5,window.devicePixelRatio))
     const width=Math.round(dpr*w),height=Math.round(dpr*h)
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
-    if(needPreview&&!previewOnly){
+    if(needPreview){
       const pw=preview.clientWidth, ph=preview.clientHeight
       if(pw&&ph){
         const ratio=pw/ph
@@ -206,10 +206,9 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
     lens=1
     invalidate()
   }
-  function choose(b,r,s,inspect=false){
+  function choose(b,r,s){
     const changed=b!==selected
-    if(!changed && r===row && s===seat && inspect===previewOnly)return
-    previewOnly=inspect
+    if(!changed && r===row && s===seat)return
     selected=b
     row=r
     seat=s
@@ -241,7 +240,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
     ray.setFromCamera(new T.Vector2(2*(e.clientX-box.left)/w-1,1-2*(e.clientY-box.top)/h),camera)
     if(pov)return bowl.chairAt(ray)
     const bay=bowl.hit(ray)
-    if(bay?.price)return {bay}
+    if(bay)return {bay}
   }
   function clearHover(){
     cancelAnimationFrame(hoverFrame)
@@ -312,6 +311,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
   },{passive:false})
   canvas.onkeydown=e=>{
     const moves={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,24],ArrowDown:[0,-24]}
+    if(moves[e.key] && pov && !document.body.classList.contains('locked'))return
     if(moves[e.key])drag(...moves[e.key])
     else if(e.key==='+'||e.key==='=')magnify(1.2)
     else if(e.key==='-')magnify(1/1.2)
