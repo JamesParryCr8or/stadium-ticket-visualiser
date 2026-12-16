@@ -137,7 +137,13 @@ export function attachSeating(scene,seats,ids,venueBays) {
     lastBay=bay
     const {radius:r,height:y,depth,rise,rows,angle,span=step}=bay
     const stripe = new Panels()
-    stripe.band(angle-span*.439,angle+span*.439,r,y+.74,r+rows*depth,y+rows*rise+.8,0x005dff,0x0034fa)
+    if(bay.point){
+      const slices=bay.corner?12:1
+      for(let i=0;i<slices;i++){
+        const a=.06+.88*i/slices, b=a+.88/slices
+        stripe.quad([bay.point(0,a,.74),bay.point(0,b,.74),bay.point(rows,b,.8),bay.point(rows,a,.8)],0x005dff,0x0034fa)
+      }
+    } else stripe.band(angle-span*.439,angle+span*.439,r,y+.74,r+rows*depth,y+rows*rise+.8,0x005dff,0x0034fa)
     marker.geometry.dispose()
     marker.geometry = stripe.mesh().geometry
     while(details.children.length){
@@ -203,15 +209,24 @@ export function buildNearSeats(bay, group, numbers, venueBays=bays) {
   const steps=new Panels(), chairs=new Beams(), labels=new Panels(), shells=[]
   const locations=[], frameSeats=[]
   for (const b of venueBays) {
-    if(b.letter!==bay.letter || Math.cos(b.angle-bay.angle)<.957) continue
+    if(b.point){
+      if(b.side!==bay.side || Math.abs(b.height-bay.height)>7 || Math.cos(b.angle-bay.angle)<.91)continue
+    } else if(b.letter!==bay.letter || Math.cos(b.angle-bay.angle)<.957) continue
     const span=b.span ?? step
     const a=b.angle-span*.432, c=b.angle+span*.432
-    const slices=Math.ceil(span/step)
+    const slices=Math.max(1,Math.ceil(span/step))
     for(let i=0;i<b.rows;i++){
       const r=b.radius+i*b.depth, y=b.height+i*b.rise
       const dark = .87 - .44*i/b.rows
       // Plinth above the low-detail seats. Each chair sits at the eye point's row and bearing.
       for(let j=0;j<slices;j++){
+        if(b.point){
+          const u=.063+.874*j/slices, v=u+.874/slices
+          const floor=(r,t,h)=>b.point(r,t,h+(i-r)*b.rise)
+          steps.quad([floor(i,u,.72),floor(i,v,.72),floor(i+1,v,.72),floor(i+1,u,.72)],shade(0x808b95,dark),shade(0x44515c,dark))
+          steps.quad([floor(i,u,.7-b.rise),floor(i,v,.7-b.rise),floor(i,v,.72),floor(i,u,.72)],0x333d49,0x737f8c)
+          continue
+        }
         const u=a+(c-a)*j/slices, v=a+(c-a)*(j+1)/slices
         steps.band(u,v,r,y+.72,r+b.depth,y+.72,shade(0x808b95,dark),shade(0x44515c,dark))
         steps.band(u,v,r,y+.7-b.rise,r,y+.72,0x333d49,0x737f8c)
@@ -221,7 +236,7 @@ export function buildNearSeats(bay, group, numbers, venueBays=bays) {
         const p=(d,h,t=0)=>[x+d*Math.cos(theta)-t*Math.sin(theta),y+.72+h,z+d*Math.sin(theta)+t*Math.cos(theta)]
         const paint=available(b,i,n)?[0x518ee1,0x4887d9,0x5996e0,0x4483cc][(n+i*3)%4]:0xa4abb3
         const color=shade(paint,dark)
-        const w = (r-6)*span*.39/b.count
+        const w = b.point ? (b.width || (r+9)*span)*.39/b.count : (r-6)*span*.39/b.count
         const seat={bay:b,row:i,number:n}
         locations.push(seat)
         const firstPart=chairs.parts.length
@@ -230,7 +245,7 @@ export function buildNearSeats(bay, group, numbers, venueBays=bays) {
         chairs.add(p(.14,.4,-w),p(.14,.4,w),.14,color)
         for(let k=firstPart;k<chairs.parts.length;k++)frameSeats[k]=seat
         const back=new T.Matrix4().makeRotationY(Math.PI/2-theta)
-        if(b.span) back.scale(new T.Vector3(Math.min(1.65,w/.24),1,1))
+        if(b.span || b.point) back.scale(new T.Vector3(Math.min(1.65,w/.24),1,1))
         back.setPosition(...p(.185,.438))
         shells.push([back,color])
         const stamp=(s,h)=>p(.236+h*.16,.438+h,s)

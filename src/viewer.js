@@ -10,7 +10,7 @@ const lerp = T.MathUtils.lerp
 const smooth = x => x*x*(3-2*x)
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function daylight(scene) {
+function daylight(scene,football) {
   const sun = new T.DirectionalLight(0xfff5e5,2.1)
   sun.position.set(-80,140,-45)
   scene.add(sun,new T.HemisphereLight(0xffffff,0x9cacc2,1.65))
@@ -22,9 +22,9 @@ function daylight(scene) {
     ctx.fillStyle=gradient
     ctx.fillRect(0,0,512,512)
   })
-  const plane=new T.Mesh(new T.PlaneGeometry(386,364),new T.MeshBasicMaterial({transparent:true,map:shadow,depthWrite:false}))
+  const plane=new T.Mesh(new T.PlaneGeometry(football?314:386,football?270:364),new T.MeshBasicMaterial({transparent:true,map:shadow,depthWrite:false,opacity:football ? .62 : 1}))
   plane.rotation.x=-Math.PI/2
-  plane.position.set(7,-1.2,6)
+  plane.position.set(7,-1.2,football?-6:6)
   scene.add(plane)
   // Make a wraparound sky, including a thin layer of high clouds.
   const sky = texture(2048,512,(ctx,w,h)=>{
@@ -59,18 +59,21 @@ function daylight(scene) {
   return dome
 }
 
-export function createViewer({addTrafford, findBay, canvas, pins, preview, onSelect, onView, onSeat, seatHint, money}) {
+export function createViewer({addFootball, onReplay, addTrafford, findBay, canvas, pins, preview, onSelect, onView, onSeat, seatHint, money}) {
   const renderer = new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(35,1,.075,2000)
-  const dome=daylight(scene)
+  const dome=daylight(scene,!!addFootball)
   const manchester=!!addTrafford
-  addField(scene,manchester)
-  if(!manchester){
+  if(!addFootball)addField(scene,manchester)
+  if(!manchester && !addFootball){
     addArchitecture(scene)
     addTowers(scene)
   }
-  const bowl=manchester?addTrafford(scene):addBowl(scene)
+  const bowl=addFootball?addFootball(scene):manchester?addTrafford(scene):addBowl(scene)
+  const {replay}=bowl
+  let playhead=0, playing=false, lastFrame, following=false
+  let focus=replay?.frame(0)
   const ray = new T.Raycaster()
   const hint = document.createElement('div')
   hint.className='chair-hint'
@@ -90,20 +93,23 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
   }
   function reset() {
     if(!pov) {
-      yaw=manchester?-.64:-.44
-      elevation=.675
+      yaw=addFootball ? .68 : manchester ? -.64 : -.44
+      elevation=addFootball ? .79 : .675
       zoom=manchester?1.09:1
     }
     pan=0
     tilt=0
     lens=1
+    following=false
     invalidate()
   }
   reset()
   function pinLayout(){
     pins.replaceChildren()
     buttons.length=0
-    const featured = (manchester
+    const featured = (addFootball
+      ? ['STH127','W104','NW3431','N4406','N1404','NE3420','E235','E232']
+      : manchester
       ? ['A2','A4','A7','B4','B12','C2','C9','D7','D4','E3','E6']
       : ['M3','N9','M14','N20','Q26','M31','N35','M51','M56']).map(findBay)
     for(const b of [selected,...featured]){
@@ -116,7 +122,7 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
       el.title = b.id+' · '+b.stand
       el.addEventListener('click',()=> b===selected ? onView(true) : onSelect(b))
       const offset=manchester?b.depth*b.rows*.45:b.letter==='M'?8:2
-      const pos = new T.Vector3(...xyz(b.radius+offset,b.height+(manchester?b.rise*b.rows*.45+1:3),b.angle))
+      const pos = new T.Vector3(...(b.center||xyz(b.radius+offset,b.height+(manchester?b.rise*b.rows*.45+1:3),b.angle)))
       buttons.push([b,el,pos])
       pins.append(el)
     }
@@ -136,17 +142,24 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
       el.style.top=y+'px'
     }
   }
-  function seatCamera(){
+  function seatCamera(aspect,isPreview){
     const eye = new T.Vector3(...seatEye(selected,row,seat))
-    const dir = Math.atan2(eye.x,eye.z) + pan
-    const pitch = Math.atan2(eye.y, Math.hypot(eye.x,eye.z)) + tilt
+    // Watching a replay turns the camera without moving the viewer out of their chair.
+    const track=following && !isPreview ? (reduced.matches?1:smooth(clamp(playhead/.7,0,1))) : 0
+    const delta=eye.clone()
+    if(track)delta.addScaledVector(focus,-track)
+    const dir = Math.atan2(delta.x,delta.z) + pan
+    const pitch = Math.atan2(delta.y, Math.hypot(delta.x,delta.z)) + tilt
     const look = new T.Vector3(-Math.sin(dir)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(dir)*Math.cos(pitch))
-    return {eye,look}
+    const wide=clamp(94/aspect,37,73)
+    const action=T.MathUtils.radToDeg(2*Math.atan(Math.max(8,14/aspect)/delta.length()))
+    const fov=lerp(wide,clamp(action,8,wide),track)/(isPreview?1:lens)
+    return {eye,look,fov}
   }
   function pose(t,aspect,isPreview=false){
-    const {eye,look}=seatCamera()
+    const {eye,look,fov}=seatCamera(aspect,isPreview)
     const d=640/zoom
-    const center = new T.Vector3(0,manchester?-9:14,0)
+    const center = new T.Vector3(0,manchester?-9:addFootball?8:14,0)
     const pole=new T.Vector3(d*Math.cos(elevation)*Math.sin(yaw),d*Math.sin(elevation)+center.y,d*Math.cos(elevation)*Math.cos(yaw))
     const seatTarget=eye.clone().addScaledVector(look,90)
     const travel = smooth(clamp((t-.38)/.62,0,1))
@@ -154,10 +167,9 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
     camera.position.copy(pole).lerp(new T.Vector3(eye.x*.44,69,eye.z*.44),smooth(clamp(t/.62,0,1))).lerp(eye,travel)
     camera.lookAt(center.lerp(seatTarget,smooth(t)))
     camera.aspect=aspect
-    const opening=Math.max(331/aspect,291)
+    const opening=addFootball?Math.max(312/aspect,251):Math.max(331/aspect,291)
     const fullFov=T.MathUtils.radToDeg(2*Math.atan(opening/1280))
-    const seatFov = clamp(94/aspect,37,73)/(isPreview ? 1 : lens)
-    camera.fov = lerp(fullFov,seatFov,t)
+    camera.fov = lerp(fullFov,fov,t)
     camera.near = t<.76 ? 1 : .06
     camera.updateProjectionMatrix()
     dome.position.copy(camera.position)
@@ -165,7 +177,44 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
     dome.material.opacity=clamp((t-.48)*4,0,1)
     bowl.details.visible=t>.63
     bowl.marker.visible=t===0
+    bowl.setOverview?.(t<.83)
+    if(replay){
+      // Keep the ball legible even when watching from the opposite end.
+      const metresPerPixel=2*camera.position.distanceTo(replay.ball.position)*Math.tan(camera.fov*Math.PI/360)/h
+      replay.ball.scale.setScalar(clamp(metresPerPixel*17,1,2.3))
+    }
     renderer.render(scene,camera)
+  }
+  function setTime(seconds){
+    playhead=clamp(seconds,0,replay.duration)
+    focus=replay.frame(playhead)
+    const scored=replay.ball.position.x < -52.61
+    bowl.showGoal(scored)
+    if(playhead===replay.duration)playing=false
+    if(!playing)needPreview=true
+    onReplay(playhead,playing,replay.duration,scored)
+  }
+  function watchReplay(){
+    if(!pov)onView(true)
+    following=true
+    pan=tilt=0
+    lens=1
+    lastFrame=undefined
+    invalidate()
+  }
+  function playReplay(){
+    watchReplay()
+    playing=true
+    setTime(playhead===replay.duration?0:playhead)
+  }
+  function pauseReplay(){
+    playing=false
+    setTime(playhead)
+    invalidate()
+  }
+  function seekReplay(seconds){
+    watchReplay()
+    setTime(seconds)
   }
   function render(time){
     raf=0
@@ -177,6 +226,12 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
       const t=clamp((time-start)/1050,0,1)
       progress=reduced.matches||t>=1 ? target : lerp(previous,target,smooth(t))
       if(progress!==target)invalidate()
+    }
+    if(playing && progress===1){
+      const dt=lastFrame===undefined?0:(time-lastFrame)/1000
+      lastFrame=time
+      setTime(playhead+dt)
+      if(playing)raf=requestAnimationFrame(render)
     }
     const dpr=Math.min(2,Math.max(1.5,window.devicePixelRatio))
     const width=Math.round(dpr*w),height=Math.round(dpr*h)
@@ -202,6 +257,10 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
 
   function setView(next){
     if(next===pov)return
+    if(!next && replay){
+      if(playing)pauseReplay()
+      following=false
+    }
     pov=next
     target=next?1:0
     start=performance.now()
@@ -323,5 +382,6 @@ export function createViewer({addTrafford, findBay, canvas, pins, preview, onSel
     else return
     e.preventDefault()
   }
-  return {choose, setView, reset, magnify, refresh(){pinLayout(); needPreview=true;invalidate()}}
+  return {choose, setView, reset, magnify, playReplay, pauseReplay, seekReplay,
+    replayDuration:replay?.duration, refresh(){pinLayout(); needPreview=true;invalidate()}}
 }

@@ -3,47 +3,59 @@ import './style.css'
 import {
   createIcons, Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
   Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, ChevronUp, Undo2, Move,
-  Pencil, ArrowRight, Info, Check, X
+  Pencil, ArrowRight, Info, Check, X, Play, Pause
 } from 'lucide'
 import {bindSeatNavigation} from './seatNavigation.js'
 import { stands as melbourneStands, bays as melbourneBays, groupAt, available, rowName, numbers } from './venue'
 import { manchesterStands, manchesterBays } from './manchester.js'
+import { footballStands, footballBays } from './footballVenue.js'
 
 const $ = sel => document.querySelector(sel)
 const $$ = sel => [...document.querySelectorAll(sel)]
 const icons = {Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
-  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, ChevronUp, Undo2, Move, Pencil, ArrowRight, Info, Check, X}
+  Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, ChevronUp, Undo2, Move, Pencil, ArrowRight, Info, Check, X, Play, Pause}
 createIcons({icons})
-const manchester = new URLSearchParams(location.search).get('venue')==='manchester'
-const venue = manchester ? 'manchester' : 'melbourne'
-const match = manchester ? {
+const requested = new URLSearchParams(location.search).get('venue')
+const venue = ['manchester','old-trafford'].includes(requested) ? requested : 'melbourne'
+const football = venue==='old-trafford'
+const match = football ? {
+  city:'Manchester', ground:'Old Trafford', currency:'GBP',
+  home:'Man United', away:'Man City', series:'Manchester derby',
+  stands:footballStands, bays:footballBays, section:'STH122', anchor:8, row:14
+} : venue==='manchester' ? {
   city:'Manchester', ground:'Emirates Old Trafford', currency:'GBP',
   home:'England', away:'India', series:'Rothesay Test', date:'Wed, 23 Jul 2025', start:'11:00 am',
-  stands:manchesterStands, bays:manchesterBays, section:'C3', anchor:8
+  stands:manchesterStands, bays:manchesterBays, section:'C3', anchor:8, row:9
 } : {
   city:'Melbourne', ground:'Melbourne Cricket Ground', currency:'AUD',
   home:'Australia', away:'New Zealand', series:'Boxing Day Test', date:'Sat, 26 Dec 2026', start:'10:30 am',
-  stands:melbourneStands, bays:melbourneBays, section:'M14', anchor:7.5
+  stands:melbourneStands, bays:melbourneBays, section:'M14', anchor:7.5, row:9
 }
 const {stands,bays} = match
 const findBay = id => bays.find(b => b.id===id)
 const teams = match.home+' vs '+match.away
-const ground = manchester ? match.ground+', '+match.city : match.ground
-document.documentElement.lang=manchester?'en-GB':'en-AU'
-document.title='Seatwise · '+teams+' at '+(manchester?match.ground:'the MCG')
+const ground = venue==='melbourne' ? match.ground : match.ground+', '+match.city
+const fixtureType = football ? 'Match simulation' : 'Day 1'
+document.body.classList.toggle('football',football)
+document.documentElement.lang=venue==='melbourne'?'en-AU':'en-GB'
+document.title='Seatwise · '+teams+' at '+(venue==='melbourne'?'the MCG':match.ground)
 $('#venue').value=venue
-$('#venue-label').textContent=match.city
+$('#venue-label').textContent=football?match.ground:match.city
 $('#'+venue+'-info').hidden=false
 $('#series').textContent=match.series
+$('#fixture-type').textContent=fixtureType
 $('h1').innerHTML=match.home+' <span>vs</span> '+match.away
 $('#ground').textContent=ground
-$('#date').textContent=match.date
-$('#start').textContent=match.start
+$('#schedule').hidden=football
+if(!football){
+  $('#date').textContent=match.date
+  $('#start').textContent=match.start
+}
 $('#map').setAttribute('aria-label','3D '+ground+'. Drag to look around. Arrow keys rotate the stadium or move between seats in seat view. Use plus and minus to zoom.')
 $('#currency').value=match.currency
 $('#currency-label').textContent=match.currency
 
-let selected = findBay(match.section), row=9, currency=match.currency, stage=0, seatView=false, viewer, toast
+let selected = findBay(match.section), row=match.row, currency=match.currency, stage=0, seatView=false, viewer, toast
 let quantity=2
 let seats=groupAt(selected,row,quantity,match.anchor)
 let focusSeat=seats[0]
@@ -157,7 +169,9 @@ function update() {
   $('#less').disabled=quantity===1
   $('#more').disabled=quantity===6
   $('#bay').value=selected.id
-  $('#bay-text').innerHTML='<strong>'+selected.id+'</strong> <em>·</em> '+selected.stand
+  const stand=football?selected.stand.replace(/^Sir /,'').replace(/ Stand$/,''):selected.stand
+  $('#bay-text').innerHTML='<strong>'+selected.id+'</strong> <em>·</em> '+stand
+  $('#bay').title=selected.id+' · '+selected.stand
   if($('#row').options.length!==selected.rows){
     $('#row').replaceChildren(...numbers(selected.rows).map(n=>new Option(rowName(n-1),n-1)))
   }
@@ -172,8 +186,9 @@ function update() {
   const total=seats?money(selected.price,2,quantity):'—'
   for(const el of $$('.sum'))el.innerHTML=seats?'<small>'+currency+'</small> '+total:'—'
   if(seats){
+    const schedule=football?'':match.date+' · '+match.start+'<br>'
     for(const el of $$('.receipt')) el.innerHTML=`<h3>${teams}</h3>
-      <p>${match.series} · Day 1<br>${match.date} · ${match.start}<br>${ground}</p>
+      <p>${match.series} · ${fixtureType}<br>${schedule}${ground}</p>
       <hr><strong>${selected.stand} · ${selected.id}</strong><p>${summary()}</p>
       <div class="between"><span>${quantity} ticket${quantity===1?'':'s'}</span><strong>${currency} ${total}</strong></div>`
   }
@@ -282,7 +297,7 @@ $('#order').onsubmit=e=>{
 $('#again').onclick=()=>{
   step(0)
   setView(false)
-  row=9
+  row=match.row
   quantity=2
   selected=findBay(match.section)
   seats=groupAt(selected,row,quantity,match.anchor)
@@ -292,10 +307,57 @@ $('#again').onclick=()=>{
   window.scrollTo({top:0})
 }
 
+const replayToggle=$('#replay-toggle')
+const seek=$('#replay-seek')
+const timer=$('#replay-time')
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+function onReplay(time,playing,duration,scored=false){
+  const title=scored?'United 1–0':'Goal replay'
+  if($('.replay-title').textContent!==title)$('.replay-title').textContent=title
+  const state=playing?'pause':time>=duration?'replay':'play'
+  if(replayToggle.dataset.state!==state){
+    replayToggle.dataset.state=state
+    const action=state==='pause'?'Pause goal replay':state==='replay'?'Replay goal':'Play goal replay'
+    replayToggle.setAttribute('aria-label',action)
+    replayToggle.title=action
+  }
+  const label=clock(time)+' / '+clock(duration)
+  if(timer.textContent!==label){
+    timer.textContent=label
+    seek.setAttribute('aria-valuetext',clock(time)+' of '+clock(duration))
+  }
+  seek.value=time
+  seek.style.setProperty('--progress',time/duration*100+'%')
+}
+function bindReplay(){
+  $('#replay').hidden=false
+  seek.max=viewer.replayDuration
+  seek.disabled=replayToggle.disabled=false
+  onReplay(0,false,viewer.replayDuration)
+  replayToggle.onclick=()=>{
+    if(replayToggle.dataset.state==='pause')return viewer.pauseReplay()
+    if(replayToggle.dataset.state==='replay')viewer.seekReplay(0)
+    viewer.playReplay()
+  }
+  seek.oninput=()=>viewer.seekReplay(seek.valueAsNumber)
+  seek.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key))return
+    e.preventDefault()
+    const delta=e.key==='ArrowLeft'||e.key==='ArrowDown'?-.25:.25
+    viewer.seekReplay(Math.max(0,Math.min(viewer.replayDuration,seek.valueAsNumber+delta)))
+  }
+}
+
 populate()
 update()
-Promise.all([import('./viewer'),manchester?import('./trafford'):null]).then(([{createViewer},groundModel])=>{
-  viewer=createViewer({addTrafford:groundModel?.addTrafford,findBay,canvas:$('#map'),pins:$('#pins'),preview:$('#preview'),onSelect:changeBay,onView:setView,onSeat:jumpTo,seatHint,money})
+const model = football?import('./football.js'):venue==='manchester'?import('./trafford'):null
+Promise.all([import('./viewer'),model]).then(([{createViewer},groundModel])=>{
+  viewer=createViewer({
+    addTrafford:groundModel?.addTrafford,addFootball:groundModel?.addFootball,onReplay,
+    findBay,canvas:$('#map'),pins:$('#pins'),preview:$('#preview'),
+    onSelect:changeBay,onView:setView,onSeat:jumpTo,seatHint,money
+  })
+  if(football)bindReplay()
   update()
   if(seatView)setView(true)
   requestAnimationFrame(()=>$('#loading').hidden=true)

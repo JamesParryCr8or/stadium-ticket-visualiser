@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="theme-color" content="#f4f7fb"/>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <title>Seatwise · Cricket tickets</title>
+  <title>Seatwise · Stadium tickets</title>
 </head>
 <body>
 <header class="top">
@@ -14,8 +14,9 @@
     <label class="venue">
       <i data-lucide="map-pin"></i><span id="venue-label"></span><i data-lucide="chevron-down"></i>
       <select id="venue" aria-label="Switch stadium" autocomplete="off">
-        <option value="melbourne">Melbourne · Melbourne Cricket Ground</option>
-        <option value="manchester">Manchester · Emirates Old Trafford</option>
+        <option value="melbourne">Melbourne Cricket Ground · Cricket</option>
+        <option value="manchester">Emirates Old Trafford · Cricket</option>
+        <option value="old-trafford">Old Trafford · Manchester United · Football</option>
       </select>
     </label>
   </div>
@@ -34,12 +35,24 @@
 <main>
   <section class="stage" aria-label="Interactive seating map">
     <div class="event">
-      <div class="kicker"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M3.2 14.2 13 4.5a2 2 0 0 1 2.8 0l3.6 3.6a2 2 0 0 1 0 2.8l-9.8 9.7a2 2 0 0 1-2.8 0L3.2 17a2 2 0 0 1 0-2.8ZM17.2 3.5 20.4.4a1 1 0 0 1 1.4 0l1.8 1.8a1 1 0 0 1 0 1.4l-3.1 3.2z"/><circle cx="18.9" cy="19.4" r="3.2" fill="currentColor"/></svg><span id="series"></span> <b>·</b> Day 1</div>
+      <div class="kicker">
+        <svg class="cricket-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.2 14.2 13 4.5a2 2 0 0 1 2.8 0l3.6 3.6a2 2 0 0 1 0 2.8l-9.8 9.7a2 2 0 0 1-2.8 0L3.2 17a2 2 0 0 1 0-2.8ZM17.2 3.5 20.4.4a1 1 0 0 1 1.4 0l1.8 1.8a1 1 0 0 1 0 1.4l-3.1 3.2z"/><circle cx="18.9" cy="19.4" r="3.2" fill="currentColor"/></svg>
+        <svg class="football-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor"/><path d="M12 7l5 3.5-2 5.5H9l-2-5.5ZM8 2h8l-4 3ZM2 8l3 2-3 5Zm20 0-3 2 3 5ZM5 19l4-1 1 4Zm14 0-4-1-1 4Z"/></svg>
+        <span id="series"></span><b>·</b><span id="fixture-type"></span>
+      </div>
       <h1></h1>
       <div class="meta">
         <span><i data-lucide="map-pin"></i><span id="ground"></span></span>
-        <span><i data-lucide="calendar-days"></i><span id="date"></span><em>·</em><span id="start"></span></span>
+        <span id="schedule"><i data-lucide="calendar-days"></i><span id="date"></span><em>·</em><span id="start"></span></span>
       </div>
+    </div>
+    <div id="replay" role="group" aria-label="Goal replay" hidden>
+      <button id="replay-toggle" type="button" aria-label="Play goal replay" title="Play goal replay" data-state="play" disabled>
+        <i data-lucide="play"></i><i data-lucide="pause"></i><i data-lucide="rotate-ccw"></i>
+      </button>
+      <span class="replay-title">Goal replay</span>
+      <span id="replay-time" aria-hidden="true"></span>
+      <input type="range" id="replay-seek" min="0" step="0.01" value="0" aria-label="Goal replay position" disabled>
     </div>
     <div class="arena">
       <canvas tabindex="0" id="map" aria-label="3D stadium"></canvas>
@@ -139,6 +152,10 @@
 <dialog id="instructions" aria-labelledby="help-title">
   <div class="between"><h2 id="help-title">Choosing your seats</h2><button id="close" aria-label="Close"><i data-lucide="x"></i></button></div>
   <h3>Explore the ground</h3><p>Choose a section, then tap any seat in the grid or a numbered chair in the 3D view. Blue seats are available. Grey seats and reserved sections are open for previews only.</p>
+  <section id="old-trafford-info" hidden>
+    <h3>Watch United score</h3><p>Press Play in Goal replay to watch the attack from your seat. Pause or drag the timeline to revisit the finish from another seat. This is an original 3D match simulation with fictional players.</p>
+    <p class="fine">The model uses an approximate layout based on the <a href="https://assets.ctfassets.net/nv7y93idf4jq/Z43KhUDKoeqgmK2sMEWQe/ff5ab373c75bbbde71813f4b6f52cfc6/MAPS_DIRECTIONS_OldTrafford.pdf#page=5" target="_blank" rel="noreferrer">Old Trafford stadium guide</a>. Views, seat numbers, prices and availability are illustrative. No tickets are on sale here.</p>
+  </section>
   <h3>Move between seats</h3><p>Use the arrow keys or swipe on the seat number panel. Up moves towards the pitch. Moving past the edge wraps to the opposite end of the row or section. Drag the stadium itself to look around.</p>
   <h3>Sit together</h3><p>Choose up to six tickets. Turn on <strong>Skip unavailable</strong> to move only between seats with space for your group. You can still tap any seat to preview it. Choose <strong>Back to my seats</strong> to restore your last bookable selection.</p>
   <p class="fine" id="melbourne-info" hidden>This demo uses an approximate 3D model based on the <a href="https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps" target="_blank" rel="noreferrer">MCG seating plan</a>. Sightlines, seat numbers, prices, currency conversions and availability are illustrative. For official tickets visit the <a href="https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand" target="_blank" rel="noreferrer">MCG event page</a>.</p>

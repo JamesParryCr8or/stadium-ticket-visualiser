@@ -42,6 +42,7 @@ export const inventory = bays.filter(b => b.price)
 export const findBay = id => bays.find(b => b.id === id)
 
 export function seatPosition(bay, row, seat) {
+  if(bay.position)return bay.position(row,seat)
   const { angle, count, radius, depth, height, rise } = bay
   // From inside the bay facing the pitch, higher seat numbers are on the right.
   const theta = angle - ((seat - .5) / count - .5) * (bay.span ?? step) * .86
