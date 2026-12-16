@@ -5,21 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="theme-color" content="#f4f7fb"/>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <title>Seatwise · Australia vs New Zealand at the MCG</title>
-  <script type="module" crossorigin src="./assets/index-C4E8NL5b.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DPGjsIk-.css">
+  <title>Seatwise · Cricket tickets</title>
+  <script type="module" crossorigin src="./assets/index-ypjrWY1K.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D2A-tuBB.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="./mark.svg" width="38" height="38" alt="">Seatwise</div>
+  <div class="identity">
+    <div class="brand"><img src="./mark.svg" width="38" height="38" alt="Seatwise"><span aria-hidden="true">Seatwise</span></div>
+    <label class="venue">
+      <i data-lucide="map-pin"></i><span id="venue-label"></span><i data-lucide="chevron-down"></i>
+      <select id="venue" aria-label="Switch stadium" autocomplete="off">
+        <option value="melbourne">Melbourne · Melbourne Cricket Ground</option>
+        <option value="manchester">Manchester · Emirates Old Trafford</option>
+      </select>
+    </label>
+  </div>
   <ol class="steps" aria-label="Booking progress">
     <li aria-current="step"><span>1</span>Select seats</li>
     <li><span>2</span>Checkout</li>
     <li><span>3</span>Confirmation</li>
   </ol>
   <div class="utilities">
-    <label class="currency"><i data-lucide="globe-2"></i><span id="currency-label">AUD</span><i data-lucide="chevron-down"></i>
-      <select id="currency" aria-label="Display currency"><option>AUD</option><option>GBP</option><option>USD</option><option>NZD</option></select>
+    <label class="currency"><i data-lucide="globe-2"></i><span id="currency-label"></span><i data-lucide="chevron-down"></i>
+      <select id="currency" aria-label="Display currency" autocomplete="off"><option>AUD</option><option>GBP</option><option>USD</option><option>NZD</option></select>
     </label>
     <button id="help" aria-label="Help"><i data-lucide="circle-help"></i><span>Help</span></button>
   </div>
@@ -27,15 +36,15 @@
 <main>
   <section class="stage" aria-label="Interactive seating map">
     <div class="event">
-      <div class="kicker"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M3.2 14.2 13 4.5a2 2 0 0 1 2.8 0l3.6 3.6a2 2 0 0 1 0 2.8l-9.8 9.7a2 2 0 0 1-2.8 0L3.2 17a2 2 0 0 1 0-2.8ZM17.2 3.5 20.4.4a1 1 0 0 1 1.4 0l1.8 1.8a1 1 0 0 1 0 1.4l-3.1 3.2z"/><circle cx="18.9" cy="19.4" r="3.2" fill="currentColor"/></svg>Boxing Day Test <b>·</b> Day 1</div>
-      <h1>Australia <span>vs</span> New Zealand</h1>
+      <div class="kicker"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M3.2 14.2 13 4.5a2 2 0 0 1 2.8 0l3.6 3.6a2 2 0 0 1 0 2.8l-9.8 9.7a2 2 0 0 1-2.8 0L3.2 17a2 2 0 0 1 0-2.8ZM17.2 3.5 20.4.4a1 1 0 0 1 1.4 0l1.8 1.8a1 1 0 0 1 0 1.4l-3.1 3.2z"/><circle cx="18.9" cy="19.4" r="3.2" fill="currentColor"/></svg><span id="series"></span> <b>·</b> Day 1</div>
+      <h1></h1>
       <div class="meta">
-        <span><i data-lucide="map-pin"></i>Melbourne Cricket Ground</span>
-        <span><i data-lucide="calendar-days"></i>Sat, 26 Dec 2026 <em>·</em> 10:30 am</span>
+        <span><i data-lucide="map-pin"></i><span id="ground"></span></span>
+        <span><i data-lucide="calendar-days"></i><span id="date"></span><em>·</em><span id="start"></span></span>
       </div>
     </div>
     <div class="arena">
-      <canvas tabindex="0" id="map" aria-label="3D Melbourne Cricket Ground. Drag to look around. Arrow keys rotate the stadium or move between seats in seat view. Use plus and minus to zoom."></canvas>
+      <canvas tabindex="0" id="map" aria-label="3D stadium"></canvas>
       <div id="pins"></div>
       <div id="loading"><img src="./mark.svg" width="40" height="40" alt="">Loading stadium…</div>
     </div>
@@ -134,7 +143,8 @@
   <h3>Explore the ground</h3><p>Choose a section, then tap any seat in the grid or a numbered chair in the 3D view. Blue seats are available. Grey seats and reserved sections are open for previews only.</p>
   <h3>Move between seats</h3><p>Use the arrow keys or swipe on the seat number panel. Up moves towards the pitch. Moving past the edge wraps to the opposite end of the row or section. Drag the stadium itself to look around.</p>
   <h3>Sit together</h3><p>Choose up to six tickets. Turn on <strong>Skip unavailable</strong> to move only between seats with space for your group. You can still tap any seat to preview it. Choose <strong>Back to my seats</strong> to restore your last bookable selection.</p>
-  <p class="fine">This demo uses an approximate 3D model based on the <a href="https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps" target="_blank" rel="noreferrer">MCG seating plan</a>. Sightlines, seat numbers, prices, currency conversions and availability are illustrative. For official tickets visit the <a href="https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand" target="_blank" rel="noreferrer">MCG event page</a>.</p>
+  <p class="fine" id="melbourne-info" hidden>This demo uses an approximate 3D model based on the <a href="https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps" target="_blank" rel="noreferrer">MCG seating plan</a>. Sightlines, seat numbers, prices, currency conversions and availability are illustrative. For official tickets visit the <a href="https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand" target="_blank" rel="noreferrer">MCG event page</a>.</p>
+  <p class="fine" id="manchester-info" hidden>This demo recreates the seating for the July 2025 Test using <a href="https://cricket.lancashirecricket.co.uk/media/ojqf053m/england-v-india-test-match-23-27-july-2025.pdf#page=4" target="_blank" rel="noreferrer">Lancashire Cricket’s stadium map</a>. Views and seat numbers are approximate. Prices, conversions and availability are simulated. No tickets are on sale here.</p>
 </dialog>
 <div role="status" id="message" hidden></div>
 </body>
