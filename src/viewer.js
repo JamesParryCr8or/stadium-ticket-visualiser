@@ -3,7 +3,7 @@ import { addField } from './field'
 import { addArchitecture, texture } from './architecture'
 import { addBowl } from './bowl'
 import { addTowers } from './towers'
-import { findBay, seatPosition, xyz } from './venue'
+import { findBay, seatEye, xyz } from './venue'
 
 const clamp = T.MathUtils.clamp
 const lerp = T.MathUtils.lerp
@@ -131,9 +131,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
     }
   }
   function seatCamera(){
-    const point=seatPosition(selected,row,seat)
-    const eye = new T.Vector3(...point.xyz)
-    eye.y += 1.95
+    const eye = new T.Vector3(...seatEye(selected,row,seat))
     const dir = Math.atan2(eye.x,eye.z) + pan
     const pitch = Math.atan2(eye.y, Math.hypot(eye.x,eye.z)) + tilt
     const look = new T.Vector3(-Math.sin(dir)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(dir)*Math.cos(pitch))

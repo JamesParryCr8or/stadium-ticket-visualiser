@@ -31,6 +31,8 @@ export class Panels {
   }
 }
 export function texture(w,h,paint) {
+  // The geometry can also be built without a browser for sightline checks.
+  if (typeof document === 'undefined') return null
   const el = document.createElement('canvas')
   el.width = w
   el.height = h
@@ -97,7 +99,8 @@ function facade(scene) {
     const h = i<28 ? 42 : 47
     const light = .75 - .32*Math.cos(a) - .1*Math.sin(a)
     const wall = (r,y,Y,color,top=color) => panels.band(a,b,r,y,r,Y,shade(color,light),shade(top,light))
-    wall(134,-1,h,0x1b202a,0x495362)
+    // The upper tier extends over the inner wall, towards the outer glazing.
+    wall(134,-1,27,0x1b202a,0x495362)
     panels.band(a,b,134,0,148,0,0x495566,0xcad1d6)
     for(const [y,dy] of [[0,8],[8,7],[15,6],[21,6],[27,7],[34,h-34]]) {
       const rad = y < 20 ? 139 : 141
@@ -198,7 +201,7 @@ function canopies(scene) {
     }
     for (let j=0;j<5;j++) {
       const t = a + step*j/5
-      beams.add(xyz(e+.2,lip-1.3,t),xyz(144,h-3,t),.24,0x6e8498)
+      beams.add(xyz(e+.2,lip-1.3,t),xyz(144,h-.2,t),.24,0x6e8498)
       beams.add(xyz(e,lip-1.23,t),xyz(e,lip-1.23,t+step*.17),.27,0xe0e6ed)
     }
   }

@@ -4,7 +4,8 @@ export const levels = {
   M: { name: '1', radius: 89, height: 1.12, depth: .75, rise: .252, count: 14 },
   N: { name: '2', radius: 107.8, height: 13.1, depth: .8, rise: .41, count: 16 },
   P: { name: '2A', radius: 111, height: 20.1, depth: .8, rise: .42, count: 16 },
-  Q: { name: '4', radius: 116, height: 25.8, depth: .72, rise: .49, count: 18 }
+  // Leave room for the concourse between the longest upper tier and the outer glazing.
+  Q: { name: '4', radius: 116, height: 25.8, depth: .59, rise: .49, count: 18 }
 }
 export const stands = ['Shane Warne Stand', 'Ponsford Stand', 'MCC Members Reserve', 'Olympic Stand']
 export function xyz(radius, y, a) {
@@ -45,6 +46,11 @@ export function seatPosition(bay, row, seat) {
   // From inside the bay facing the pitch, higher seat numbers are on the right.
   const theta = angle - ((seat - .5) / count - .5) * step * .86
   return { theta, xyz: xyz(radius + depth*(row + .56), height + row*rise, theta) }
+}
+
+export function seatEye(bay, row, seat) {
+  const {xyz:[x,y,z]} = seatPosition(bay,row,seat)
+  return [x,y+1.95,z]
 }
 
 export const numbers = n => Array.from({length:n}, (_,i) => i + 1)

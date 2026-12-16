@@ -65,20 +65,21 @@ export function addBowl(scene) {
     const R=r+depth*rows, Y=y+rise*rows
     const ground = letter==='M'
     if(ground) {
+      // Keep the white sightscreens on the boundary, clear of the preview seats.
+      const screen = (num>=17 && num<=22) || (num>=45 && num<=49)
       for(let j=0;j<4;j++){
         const u=a+step*j/4, v=u+step/4
         structure.band(u,v,86,0,89,y,0x526352,0x6e7171)
         structure.band(u,v,86,-.05,86,1.1,0x2d3341,0xb7c5d0)
-        boards.band(u,v,85.94,.08,85.94,1,0xfafaff,0xffffff,.125,1,(num+j/4)*.5)
+        if(screen) structure.band(u,v,85.94,.08,85.94,1,0xd9dfe4,0xf9fbf8)
+        else boards.band(u,v,85.94,.08,85.94,1,0xfafaff,0xffffff,.125,1,(num+j/4)*.5)
         structure.band(u,v,86,1.1,87.2,1.12,0xf7f5ee,0x82898b)
-      }
-      if((num>=17 && num<=22)||(num>=45&&num<=49)){
-        structure.band(a,b,88,1,95,5,0xf9fbf8,0xd9dfe4)
       }
     } else {
       structure.band(a,b,r-.55,y-1.4,r-.55,y+.47,0x293a49,0xf3fafc)
       structure.band(a,b,r-.55,y+.47,r+.15,y+.47,0xeaf0f4,0x8994a2)
-      structure.band(a,b,r-.55,y-1.4,R+2,y-.6,0x6b7888,0x1b232f)
+      // Follow the slope of the deck to preserve headroom in the rows below.
+      structure.band(a,b,r-.55,y-1.4,R+2,Y-.6,0x6b7888,0x1b232f)
       boards.band(a,b,r-.62,y-1.18,r-.62,y+.08,0xbcc9dc,0xffffff,.25,1,.25*num)
       for(let k=0;k<8;k++){
         const t=a+k*step/8

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {Beams, Panels, texture} from './architecture'
-import {xyz} from './venue'
+import {Beams, Panels, texture} from './architecture.js'
+import {xyz} from './venue.js'
 
 // Local x is tangent to the oval, local z points towards the wicket.
 function frame(a, radius, height, tilt=0) {
@@ -92,15 +92,16 @@ export function addTowers(scene) {
     }
   }
   lamps.count=bulbs.count=count
+  // Hang the displays from the canopy above the upper rows' view of the pitch.
   for (const deg of [-32,148]){
-    const p=frame(THREE.MathUtils.degToRad(deg),115,31)
-    for(let y=0;y<=12;y+=1.5)steel.add(p(-12,y,-.9),p(12,y,-.9),1.55,0x1d2d3b)
+    const p=frame(THREE.MathUtils.degToRad(deg),106,42)
+    const roof = deg<0 ? 6 : 2
+    for(let y=.5;y<10;y++)steel.add(p(-10,y,-.7),p(10,y,-.7),1.02,0x1d2d3b)
     for(const side of [-1,1]){
-      steel.add(p(side*12,0),p(side*12,12),.36,0x364658)
-      steel.add(p(side*9,-4,-1),p(side*9,14,-1),.47,0x556579)
-      steel.add(p(side*9,13,-1),p(side*9,15,-10),.39,0x556579)
+      steel.add(p(side*10,0),p(side*10,10),.36,0x364658)
+      for(const y of [3,9]) steel.add(p(side*7,y,-1),p(side*7,roof,-16),.4,0x556579)
     }
-    screens.quad([p(-12,0),p(12,0),p(12,12),p(-12,12)],0xffffff)
+    screens.quad([p(-10,0),p(10,0),p(10,10),p(-10,10)],0xffffff)
   }
   scene.add(poles,steel.mesh(),lamps,bulbs,screens.mesh({map:texture(1024,512,scoreboard)}))
 }
