@@ -4,7 +4,7 @@ import {texture,Beams} from './architecture'
 // All lengths in metres. The square and the centre wicket run north to south.
 const fielders = [[.45,-9.1],[2,10],[.2,15.6],[0,-15],[-3.5,-15],[-5.3,-14.2],[-7,-13.6],[22,-13],[-32,7],[42,18],[-27,-22],[14,27],[0,21],[24,-10],[-49,23]]
 
-function turf(c,w,h) {
+function turf(c,w,h,manchester) {
   const pixels=c.createImageData(w,h)
   let seed=30124
   const random=()=> (seed=seed*16807%2147483647)/2147483647
@@ -13,11 +13,14 @@ function turf(c,w,h) {
     for(let j=0;j<w;j++,k+=4){
       const x=(j/w-.5)*172
       const d=Math.hypot((x-26)/98,(z-14)/88)
-      const shade=Math.min(1,Math.max(0,(d-.985)*60))
+      const shade=manchester?0:Math.min(1,Math.max(0,(d-.985)*60))
       const noise=24*(random()-.5)+Math.sin(z*4)*1.8+Math.cos(x*1.4)*1.5
-      const stripe= (Math.floor((x+3.45)/6.9)&1)*14+(Math.floor((z+4.9)/9.8)&1)*8
+      const stripe=manchester
+        ? (Math.floor((x+2.7)/5.4)&1)*19+(Math.floor((z+3.8)/7.6)&1)*5
+        : (Math.floor((x+3.45)/6.9)&1)*14+(Math.floor((z+4.9)/9.8)&1)*8
       const tone= stripe+noise+3*Math.cos(x*.54+z*.64)
       let r=84+tone, g=150+tone, b=55+tone*.8
+      if(manchester){r-=13;g-=6;b+=5}
       if(Math.abs(x)<11.5 && Math.abs(z)<12.5){
         const wear = Math.abs(x)<1.55 ? 1 : .18+.25*Math.abs(Math.cos(Math.floor(x/3.1+.5)*5))
         r+=wear*(120+noise)
@@ -52,8 +55,8 @@ function turf(c,w,h) {
   }
 }
 
-export function addField(scene){
-  const map=texture(2048,2048,turf)
+export function addField(scene,manchester=false){
+  const map=texture(2048,2048,(c,w,h)=>turf(c,w,h,manchester))
   const pitch=new T.Mesh(new T.CircleGeometry(1,256),new T.MeshBasicMaterial({map}))
   pitch.rotation.x=-Math.PI/2
   pitch.scale.set(86.4,75.4,1)
@@ -67,7 +70,7 @@ export function addField(scene){
   fielders.forEach(([x,z],i)=>{
     const a=Math.atan2(-x,-z)
     const bat=i<2, umpire=i===12||i===13
-    const white=0xfffdf2, cap=bat?0x073523:umpire?0xe9e5d6:0x23292c
+    const white=0xfffdf2, cap=bat?(manchester?0x163675:0x073523):umpire?0xe9e5d6:0x23292c
     const pants=umpire?0x1b1b24:white
     const pose=i===3?.29:i>3&&i<7?.16:0
     const p=(u,v,d=0)=>[x+Math.cos(a)*u+Math.sin(a)*d,v,z+Math.cos(a)*d-Math.sin(a)*u]

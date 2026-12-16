@@ -3,7 +3,7 @@ import { addField } from './field'
 import { addArchitecture, texture } from './architecture'
 import { addBowl } from './bowl'
 import { addTowers } from './towers'
-import { findBay, seatEye, xyz } from './venue'
+import { seatEye, xyz } from './venue'
 
 const clamp = T.MathUtils.clamp
 const lerp = T.MathUtils.lerp
@@ -59,15 +59,18 @@ function daylight(scene) {
   return dome
 }
 
-export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, seatHint, money}) {
+export function createViewer({addTrafford, findBay, canvas, pins, preview, onSelect, onView, onSeat, seatHint, money}) {
   const renderer = new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(35,1,.075,2000)
   const dome=daylight(scene)
-  addField(scene)
-  addArchitecture(scene)
-  const bowl=addBowl(scene)
-  addTowers(scene)
+  const manchester=!!addTrafford
+  addField(scene,manchester)
+  if(!manchester){
+    addArchitecture(scene)
+    addTowers(scene)
+  }
+  const bowl=manchester?addTrafford(scene):addBowl(scene)
   const ray = new T.Raycaster()
   const hint = document.createElement('div')
   hint.className='chair-hint'
@@ -87,9 +90,9 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
   }
   function reset() {
     if(!pov) {
-      yaw=-.44
+      yaw=manchester?-.64:-.44
       elevation=.675
-      zoom=1
+      zoom=manchester?1.09:1
     }
     pan=0
     tilt=0
@@ -100,7 +103,9 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
   function pinLayout(){
     pins.replaceChildren()
     buttons.length=0
-    const featured = ['M3','N9','M14','N20','Q26','M31','N35','M51','M56'].map(findBay)
+    const featured = (manchester
+      ? ['A2','A4','A7','B4','B12','C2','C9','D7','D4','E3','E6']
+      : ['M3','N9','M14','N20','Q26','M31','N35','M51','M56']).map(findBay)
     for(const b of [selected,...featured]){
       if(buttons.some(([bay])=>Math.cos(b.angle-bay.angle)>.923))continue
       const el = document.createElement('button')
@@ -110,7 +115,8 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
       el.setAttribute('aria-label', b===selected?'View from section '+b.id:'Select section '+b.id+', '+el.textContent+' per ticket')
       el.title = b.id+' · '+b.stand
       el.addEventListener('click',()=> b===selected ? onView(true) : onSelect(b))
-      const pos = new T.Vector3(...xyz(b.radius+(b.letter==='M'?8:2),b.height+3,b.angle))
+      const offset=manchester?b.depth*b.rows*.45:b.letter==='M'?8:2
+      const pos = new T.Vector3(...xyz(b.radius+offset,b.height+(manchester?b.rise*b.rows*.45+1:3),b.angle))
       buttons.push([b,el,pos])
       pins.append(el)
     }
@@ -140,8 +146,8 @@ export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, s
   function pose(t,aspect,isPreview=false){
     const {eye,look}=seatCamera()
     const d=640/zoom
-    const pole=new T.Vector3(d*Math.cos(elevation)*Math.sin(yaw),d*Math.sin(elevation)+14,d*Math.cos(elevation)*Math.cos(yaw))
-    const center = new T.Vector3(0,14,0)
+    const center = new T.Vector3(0,manchester?-9:14,0)
+    const pole=new T.Vector3(d*Math.cos(elevation)*Math.sin(yaw),d*Math.sin(elevation)+center.y,d*Math.cos(elevation)*Math.cos(yaw))
     const seatTarget=eye.clone().addScaledVector(look,90)
     const travel = smooth(clamp((t-.38)/.62,0,1))
     // Approach from inside the bowl to stay clear of the roof and hospitality decks.

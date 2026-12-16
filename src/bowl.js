@@ -2,7 +2,7 @@ import * as T from 'three'
 import {available, bays, step, xyz, seatPosition} from './venue.js'
 import {Panels, Beams, texture, shade} from './architecture.js'
 
-function seatPattern() {
+export function seatPattern() {
   return texture(512, 512, ctx=>{
     ctx.fillStyle='#232c37'
     ctx.fillRect(0,0,512,512)
@@ -120,22 +120,24 @@ export function addBowl(scene) {
     }
   }
   const seats=tiers.mesh({map:seatPattern()})
+  scene.add(structure.mesh(),stairs.mesh({map:steps}),boards.mesh({map:ribbon()}),rails.mesh())
+  return attachSeating(scene,seats,ids,bays)
+}
+
+// One id per quad on the seating surface, in triangle order for picking.
+export function attachSeating(scene,seats,ids,venueBays) {
   const details = new T.Group()
   const labelMap=seatNumbers()
-  scene.add(seats,details,structure.mesh(),stairs.mesh({map:steps}),boards.mesh({map:ribbon()}),rails.mesh())
-
-  const selection = new Panels()
-  selection.band(-step*.435,step*.435,89,2,118,12,0x005aff)
-  const marker = selection.mesh({transparent:true,opacity:.84,depthTest:false,depthWrite:false})
+  const marker = new Panels().mesh({transparent:true,opacity:.84,depthTest:false,depthWrite:false})
   marker.renderOrder=3
-  scene.add(marker)
+  scene.add(seats,details,marker)
   let lastBay, pickChair
   function select(bay) {
     if (bay===lastBay) return
     lastBay=bay
-    const {radius:r,height:y,depth,rise,rows,angle}=bay
+    const {radius:r,height:y,depth,rise,rows,angle,span=step}=bay
     const stripe = new Panels()
-    stripe.band(angle-step*.439,angle+step*.439,r,y+.74,r+rows*depth,y+rows*rise+.8,0x005dff,0x0034fa)
+    stripe.band(angle-span*.439,angle+span*.439,r,y+.74,r+rows*depth,y+rows*rise+.8,0x005dff,0x0034fa)
     marker.geometry.dispose()
     marker.geometry = stripe.mesh().geometry
     while(details.children.length){
@@ -145,7 +147,7 @@ export function addBowl(scene) {
       item.dispose?.()
       details.remove(item)
     }
-    pickChair=buildNearSeats(bay,details,labelMap)
+    pickChair=buildNearSeats(bay,details,labelMap,venueBays)
   }
 
   return {
@@ -196,25 +198,30 @@ function seatNumbers(){
   })
 }
 
-export function buildNearSeats(bay, group, numbers) {
+export function buildNearSeats(bay, group, numbers, venueBays=bays) {
   // Full chairs close to the camera. The textured distant tiers share this spacing.
   const steps=new Panels(), chairs=new Beams(), labels=new Panels(), shells=[]
   const locations=[], frameSeats=[]
-  for (const b of bays) {
+  for (const b of venueBays) {
     if(b.letter!==bay.letter || Math.cos(b.angle-bay.angle)<.957) continue
-    const a=b.angle-step*.432, c=b.angle+step*.432
+    const span=b.span ?? step
+    const a=b.angle-span*.432, c=b.angle+span*.432
+    const slices=Math.ceil(span/step)
     for(let i=0;i<b.rows;i++){
       const r=b.radius+i*b.depth, y=b.height+i*b.rise
       const dark = .87 - .44*i/b.rows
       // Plinth above the low-detail seats. Each chair sits at the eye point's row and bearing.
-      steps.band(a,c,r,y+.72,r+b.depth,y+.72,shade(0x808b95,dark),shade(0x44515c,dark))
-      steps.band(a,c,r,y+.7-b.rise,r,y+.72,0x333d49,0x737f8c)
+      for(let j=0;j<slices;j++){
+        const u=a+(c-a)*j/slices, v=a+(c-a)*(j+1)/slices
+        steps.band(u,v,r,y+.72,r+b.depth,y+.72,shade(0x808b95,dark),shade(0x44515c,dark))
+        steps.band(u,v,r,y+.7-b.rise,r,y+.72,0x333d49,0x737f8c)
+      }
       for(let n=1;n<=b.count;n++){
         const {theta,xyz:[x,_,z]}=seatPosition(b,i,n)
         const p=(d,h,t=0)=>[x+d*Math.cos(theta)-t*Math.sin(theta),y+.72+h,z+d*Math.sin(theta)+t*Math.cos(theta)]
         const paint=available(b,i,n)?[0x518ee1,0x4887d9,0x5996e0,0x4483cc][(n+i*3)%4]:0xa4abb3
         const color=shade(paint,dark)
-        const w = (r-6)*step*.39/b.count
+        const w = (r-6)*span*.39/b.count
         const seat={bay:b,row:i,number:n}
         locations.push(seat)
         const firstPart=chairs.parts.length
@@ -223,6 +230,7 @@ export function buildNearSeats(bay, group, numbers) {
         chairs.add(p(.14,.4,-w),p(.14,.4,w),.14,color)
         for(let k=firstPart;k<chairs.parts.length;k++)frameSeats[k]=seat
         const back=new T.Matrix4().makeRotationY(Math.PI/2-theta)
+        if(b.span) back.scale(new T.Vector3(Math.min(1.65,w/.24),1,1))
         back.setPosition(...p(.185,.438))
         shells.push([back,color])
         const stamp=(s,h)=>p(.236+h*.16,.438+h,s)

@@ -44,7 +44,7 @@ export const findBay = id => bays.find(b => b.id === id)
 export function seatPosition(bay, row, seat) {
   const { angle, count, radius, depth, height, rise } = bay
   // From inside the bay facing the pitch, higher seat numbers are on the right.
-  const theta = angle - ((seat - .5) / count - .5) * step * .86
+  const theta = angle - ((seat - .5) / count - .5) * (bay.span ?? step) * .86
   return { theta, xyz: xyz(radius + depth*(row + .56), height + row*rise, theta) }
 }
 

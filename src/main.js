@@ -6,20 +6,54 @@ import {
   Pencil, ArrowRight, Info, Check, X
 } from 'lucide'
 import {bindSeatNavigation} from './seatNavigation.js'
-import { stands, bays, groupAt, findBay, available, rowName, numbers } from './venue'
+import { stands as melbourneStands, bays as melbourneBays, groupAt, available, rowName, numbers } from './venue'
+import { manchesterStands, manchesterBays } from './manchester.js'
 
 const $ = sel => document.querySelector(sel)
 const $$ = sel => [...document.querySelectorAll(sel)]
 const icons = {Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
   Box, Eye, Minus, Plus, RotateCcw, Maximize, Minimize, Expand, Armchair, ChevronLeft, ChevronRight, ChevronUp, Undo2, Move, Pencil, ArrowRight, Info, Check, X}
 createIcons({icons})
-let selected = findBay('M14'), row=9, seats=[7,8], currency='AUD', stage=0, seatView=false, viewer, toast
-let focusSeat=7
+const manchester = new URLSearchParams(location.search).get('venue')==='manchester'
+const venue = manchester ? 'manchester' : 'melbourne'
+const match = manchester ? {
+  city:'Manchester', ground:'Emirates Old Trafford', currency:'GBP',
+  home:'England', away:'India', series:'Rothesay Test', date:'Wed, 23 Jul 2025', start:'11:00 am',
+  stands:manchesterStands, bays:manchesterBays, section:'C3', anchor:8
+} : {
+  city:'Melbourne', ground:'Melbourne Cricket Ground', currency:'AUD',
+  home:'Australia', away:'New Zealand', series:'Boxing Day Test', date:'Sat, 26 Dec 2026', start:'10:30 am',
+  stands:melbourneStands, bays:melbourneBays, section:'M14', anchor:7.5
+}
+const {stands,bays} = match
+const findBay = id => bays.find(b => b.id===id)
+const teams = match.home+' vs '+match.away
+const ground = manchester ? match.ground+', '+match.city : match.ground
+document.documentElement.lang=manchester?'en-GB':'en-AU'
+document.title='Seatwise · '+teams+' at '+(manchester?match.ground:'the MCG')
+$('#venue').value=venue
+$('#venue-label').textContent=match.city
+$('#'+venue+'-info').hidden=false
+$('#series').textContent=match.series
+$('h1').innerHTML=match.home+' <span>vs</span> '+match.away
+$('#ground').textContent=ground
+$('#date').textContent=match.date
+$('#start').textContent=match.start
+$('#map').setAttribute('aria-label','3D '+ground+'. Drag to look around. Arrow keys rotate the stadium or move between seats in seat view. Use plus and minus to zoom.')
+$('#currency').value=match.currency
+$('#currency-label').textContent=match.currency
+
+let selected = findBay(match.section), row=9, currency=match.currency, stage=0, seatView=false, viewer, toast
 let quantity=2
+let seats=groupAt(selected,row,quantity,match.anchor)
+let focusSeat=seats[0]
 let lastChoice
 const currentPlace=()=>({bay:selected,row,number:focusSeat})
 const rates = {AUD:1, GBP:.51, USD:.66, NZD:1.1}
-const money = (n,decimals=0) => (currency==='GBP'?'£':'$') + (Math.round(n*rates[currency]*100)/100).toFixed(decimals)
+const money = (price,decimals=0,count=1) => {
+  const unit = Math.round(price * rates[currency] / rates[match.currency] * 100)
+  return (currency==='GBP'?'£':'$') + (unit*count/100).toFixed(decimals)
+}
 const summary = () => 'Row '+rowName(row)+' · Seat'+(seats.length>1?'s ':' ')+seats.join(', ')
 
 function note(message){
@@ -134,10 +168,14 @@ function update() {
     available(selected,row,focusSeat)?'No room for '+quantity+' together':'Seat unavailable'
   $('#checkout svg').style.display=seats?'':'none'
   $('#which').textContent=seats?summary():'Row '+rowName(row)+' · Seat '+focusSeat
-  $('#unit').textContent=seats?money(selected.price,currency==='AUD'?0:2)+' × '+quantity:status
-  for(const el of $$('.sum'))el.innerHTML=seats?'<small>'+currency+'</small> '+money(selected.price*quantity,2):'—'
+  $('#unit').textContent=seats?money(selected.price,currency===match.currency?0:2)+' × '+quantity:status
+  const total=seats?money(selected.price,2,quantity):'—'
+  for(const el of $$('.sum'))el.innerHTML=seats?'<small>'+currency+'</small> '+total:'—'
   if(seats){
-    for(const el of $$('.receipt')) el.innerHTML='<h3>Australia vs New Zealand</h3><p>Boxing Day Test · Day 1<br>Sat, 26 Dec 2026 · 10:30 am<br>Melbourne Cricket Ground</p><hr><strong>'+selected.stand+' · '+selected.id+'</strong><p>'+summary()+'</p><div class="between"><span>'+seats.length+' ticket'+(seats.length===1?'':'s')+'</span><strong>'+currency+' '+money(selected.price*seats.length,2)+'</strong></div>'
+    for(const el of $$('.receipt')) el.innerHTML=`<h3>${teams}</h3>
+      <p>${match.series} · Day 1<br>${match.date} · ${match.start}<br>${ground}</p>
+      <hr><strong>${selected.stand} · ${selected.id}</strong><p>${summary()}</p>
+      <div class="between"><span>${quantity} ticket${quantity===1?'':'s'}</span><strong>${currency} ${total}</strong></div>`
   }
   drawRows()
   viewer?.choose(selected,row,focusSeat)
@@ -204,13 +242,19 @@ $('#row').onchange=e=>{
   if(seats&&!seats.includes(focusSeat))focusSeat=seats[0]
   update()
 }
+$('#venue').onchange=e=>{
+  const url=new URL(location.href)
+  url.searchParams.set('venue',e.target.value)
+  e.target.value=venue
+  location.assign(url)
+}
 $('#currency').onchange=e=>{
   currency=e.target.value
   $('#currency-label').textContent=currency
   populate()
   update()
   viewer?.refresh()
-  if(currency!=='AUD')note('Sample conversion for this demo. Prices are originally in AUD.')
+  if(currency!==match.currency)note('Sample conversion for this demo. Prices are originally in '+match.currency+'.')
 }
 $('#help').onclick=()=>$('#instructions').showModal()
 $('#close').onclick=()=>$('#instructions').close()
@@ -240,15 +284,18 @@ $('#again').onclick=()=>{
   setView(false)
   row=9
   quantity=2
-  changeBay(findBay('M14'))
+  selected=findBay(match.section)
+  seats=groupAt(selected,row,quantity,match.anchor)
+  focusSeat=seats[0]
+  update()
   viewer?.reset()
   window.scrollTo({top:0})
 }
 
 populate()
 update()
-import('./viewer').then(({createViewer})=>{
-  viewer=createViewer({canvas:$('#map'),pins:$('#pins'),preview:$('#preview'),onSelect:changeBay,onView:setView,onSeat:jumpTo,seatHint,money})
+Promise.all([import('./viewer'),manchester?import('./trafford'):null]).then(([{createViewer},groundModel])=>{
+  viewer=createViewer({addTrafford:groundModel?.addTrafford,findBay,canvas:$('#map'),pins:$('#pins'),preview:$('#preview'),onSelect:changeBay,onView:setView,onSeat:jumpTo,seatHint,money})
   update()
   if(seatView)setView(true)
   requestAnimationFrame(()=>$('#loading').hidden=true)

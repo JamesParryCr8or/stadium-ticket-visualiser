@@ -24,14 +24,19 @@ button:active:not(:disabled){scale:.98}
 svg{height:18px;width:18px;stroke-width:1.85;flex-shrink:0}
 em{font-style:normal}
 a,.link{color:var(--blue)}
-.top,.utilities,.utilities>*,.brand,.steps,.steps li,.steps span,.meta,.meta span,.kicker,
+.top,.utilities,.utilities>*,.identity,.venue,.brand,.steps,.steps li,.steps span,.meta,.meta>span,.kicker,
 .between,.quantity,.tools,.switch,.touch-hint,.map-tools,.zoom,.legend,.legend span,.ticket>span,.view-title,.success,.notice,.field,.pitch {
   display:flex;align-items:center
 }
 .between,.top,.tools{justify-content:space-between}
 .top{height:var(--top);padding:0 var(--gutter);background:#fff;border-bottom:1px solid #e3e7ee;position:relative;z-index:3}
+.identity{gap:clamp(12px,1.6vw,26px)}
 .brand{gap:8px;font-weight:790;letter-spacing:-1.25px;font-size:25px;color:#0e1524}
 .brand img{transform:rotate(-5deg)}
+.venue{position:relative;cursor:pointer;font-size:13px;font-weight:600;letter-spacing:-.015em;gap:6px;padding:0 10px;height:38px;color:#1942ac;border-radius:11px;background:#eff4ff;border:1px solid #dae5ff}
+.venue:hover{background:#e5eeff;border-color:#b8cbf9}
+.venue svg{width:16px;height:16px;stroke-width:2}
+.venue svg:last-of-type{width:14px}
 .steps{position:absolute;left:50%;transform:translateX(-50%);padding:0;list-style:none}
 .steps li{gap:9px;font-weight:500;font-size:14px;color:#798294;white-space:nowrap}
 .steps li+li:before{content:"";height:1px;width:clamp(25px,3.7vw,70px);background:#d8dee8;margin:0 10px 0 19px}
@@ -42,7 +47,7 @@ a,.link{color:var(--blue)}
 .utilities>*{gap:7px}
 .currency{position:relative;cursor:pointer}
 .currency svg:last-of-type{width:14px}
-.currency select,.field select{position:absolute;opacity:0;inset:0;width:100%;height:100%;z-index:2}
+.venue select,.currency select,.field select{position:absolute;opacity:0;inset:0;width:100%;height:100%;z-index:2}
 #help{border-left:1px solid var(--line);padding-left:22px;height:22px}
 .utilities>*:hover,.map-tools button:hover,.quantity button:not(:disabled):hover,#close:hover{color:var(--blue)}
 main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:calc(100dvh - var(--top));padding-right:clamp(20px,2.2vw,42px);position:relative;background:radial-gradient(ellipse at 34% 48%,#e6edf8 1%,transparent 64%),#f5f7fb}
@@ -55,9 +60,9 @@ main:before{content:"";position:absolute;inset:0;background:radial-gradient(#809
 h1{font-size:clamp(29px,2.55vw,43px);font-weight:710;letter-spacing:-.047em;line-height:1.17;margin:10px 0 13px}
 h1 span{color:#657082;font-weight:540;font-size:.84em;letter-spacing:-.045em;margin:0 .04em}
 .meta,.touch-hint{font-size:14px;font-weight:450;letter-spacing:-.015em;color:#596476}
-.meta span,.touch-hint{gap:7px}
+.meta>span,.touch-hint{gap:7px}
 .meta svg{width:16px;height:16px}
-.meta span+span:before{content:"";height:13px;width:1px;background:#c6cdd8;margin:0 9px 0 16px}
+.meta>span+span:before{content:"";height:13px;width:1px;background:#c6cdd8;margin:0 9px 0 16px}
 .arena{position:absolute;inset:clamp(138px,17vh,185px) 0 clamp(82px,11.8vh,136px)}
 #map{position:absolute;display:block;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-4px}
 #loading{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:15px;font-size:14px;text-align:center;color:var(--muted)}
@@ -229,6 +234,9 @@ dialog h3{margin:21px 0 6px}
   .arena{inset:126px 0 86px}
   .tools{bottom:21px}
 }
+@media(max-width:1300px){
+  .steps{position:static;transform:none}
+}
 @media(max-width:1150px){
   :root{--gutter:24px;--side:356px}
   .step{padding:21px}
@@ -242,6 +250,12 @@ dialog h3{margin:21px 0 6px}
   .meta{font-size:13px}
   .legend{font-size:11.5px}
   .seatrow{gap:2px}
+}
+@media(min-width:940px) and (max-width:1080px){
+  .steps li{gap:6px;font-size:13px}
+  .steps li+li:before{width:19px;margin:0 2px 0 8px}
+  .utilities{gap:14px}
+  #help{padding-left:14px}
 }
 @media(max-width:939px){
   :root{--top:64px;--gutter:5vw}
@@ -271,13 +285,19 @@ dialog h3{margin:21px 0 6px}
 @media(max-width:550px){
   .stage{height:clamp(431px,105vw,530px)}
   .arena{inset:122px 0 57px}
-  .utilities{gap:14px;font-size:13px}
-  #help{padding-left:14px}
+  .utilities{gap:10px;font-size:13px}
+  .utilities>*{gap:4px}
+  .currency svg:first-child{display:none}
+  #help{padding-left:10px}
   #help span{display:none}
+  .identity{gap:10px}
+  .brand{gap:6px;font-size:20px}
+  .brand img{width:29px;height:29px}
+  .venue{padding:0 7px;height:36px;font-size:12px;gap:4px}
   h1{font-size:clamp(22px,6.8vw,29px);margin:6px 0 8px}
   .meta{align-items:flex-start;flex-direction:column;gap:5px;font-size:12px}
   .meta svg{height:14px;width:14px}
-  .meta span+span:before{display:none}
+  .meta>span+span:before{display:none}
   .kicker{font-size:10px}
   .kicker svg{height:14px;width:14px}
   .pin{height:25px;font-size:11px;padding:0 8px;transform:translate(-50%,calc(-100% - 6px))}
@@ -301,6 +321,12 @@ dialog h3{margin:21px 0 6px}
   .cta{height:48px}
   #seat-caption{top:15px;font-size:13px}
   .pov .tools{bottom:12px}
+}
+@media(max-width:389px){
+  #help{padding-left:0;border-left:0}
+}
+@media(max-width:370px){
+  .brand span{display:none}
 }
 @media(max-width:375px){
   .map-tools .zoom{display:none}

@@ -1,10 +1,10 @@
 # Seatwise
 
-[Open the live demo](https://jamesparrycr8or.github.io/stadium-ticket-visualiser/) · [View from M14](screenshots/seat-view.jpg) · [View from Q32](screenshots/upper-tier.jpg)
+[Manchester · Emirates Old Trafford](https://stadium-ticket-visualiser.vercel.app/?venue=manchester) · [Melbourne · MCG](https://stadium-ticket-visualiser.vercel.app/) · [GitHub Pages](https://jamesparrycr8or.github.io/stadium-ticket-visualiser/)
 
 ![Stadium overview with 3D seat selection](screenshots/stadium.jpg)
 
-A Three.js ticket checkout prototype for the Boxing Day Test at the Melbourne Cricket Ground. Explore the ground by dragging, pick a public bay using a price marker or the Section menu, and choose one to six adjacent seats. Click any available seat in the grid or **View from seat** to enter the 3D view.
+A Three.js ticket checkout prototype for two cricket grounds. Use the city menu to switch between Emirates Old Trafford in Manchester and the Melbourne Cricket Ground. Each venue opens with its own demo fixture, seating plan and local currency. Drag to explore the ground, pick a block using a price marker or the Section menu, and choose one to six adjacent seats. Click a seat in the grid or **View from seat** to enter the 3D view.
 
 Click or tap a numbered chair or a seat in the grid to jump to that exact spot. Blue seats are available and grey seats are unavailable. The Section menu also includes reserved areas for viewing. Checkout is disabled for sold seats, reserved areas and seats without room for your group. Choose **Back to my seats** to restore your last bookable selection.
 
@@ -16,16 +16,19 @@ Use Node.js 22.12 or later. Run `npm ci`, then `npm run dev`. Open the address p
 
 ## How it works
 
-- `src/venue.js` defines bays, rows, sample availability and seat positions.
+- `src/venue.js` defines Melbourne bays, shared sample availability and seat positions.
+- `src/manchester.js` defines Manchester's 44 blocks and sample GBP prices. The Manchester scene in `src/trafford.js`, `src/traffordLandmarks.js` and `src/traffordSurrounds.js` loads when the Manchester venue is selected.
 - `src/architecture.js`, `src/bowl.js`, `src/towers.js` and `src/field.js` generate geometry and textures locally.
 - `src/viewer.js` draws the interactive stadium and the seat thumbnail from the same scene.
 - `src/main.js` handles group selection, display currency and the demo order. No order or payment API is connected. Form data stays in the tab.
 
 ## Venue references
 
+Manchester replays the opening day of England v India in July 2025. Stand positions, block numbers and match details follow [Lancashire Cricket's match guide](https://cricket.lancashirecricket.co.uk/media/ojqf053m/england-v-india-test-match-23-27-july-2025.pdf#page=4). The [ground redevelopment](https://www.archdaily.com/471000/emirates-old-trafford-bdp-professions) and [Hilton Garden Inn](https://ica.studio/projects/emirates-old-trafford) informed the model. The 15,012 simulated seats represent sample rows in those blocks.
+
 The location and fixture follow the [MCG event listing](https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand). Stand positions, tiers and row ranges were informed by the [MCG seating guide](https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps) and [Boxing Day Test map](https://www.mcg.org.au/globalassets/global-media/files/mcg/plan-a-visit/seating-and-tickets/seating-maps/2026/mcg-seating-map_boxing-day-test-australia-v-new-zealand-2026-27.pdf). The [lighting guide](https://www.mcg.org.au/about/stadium-operations/light-towers) and [Aerometrex aerial photo](https://www.flickr.com/photos/aerometrex/6421335383/sizes/) informed the architecture.
 
-This independent visualisation uses estimated geometry. Views and seat numbers are indicative. Prices, availability and exchange rates are sample data. For actual tickets and seating information use the MCG website.
+This independent visualisation uses estimated geometry. Views and seat numbers are indicative. Prices, availability and exchange rates are sample data. For actual tickets and seating information use the respective ground's official website.
 
 ## Publishing
 
