@@ -1,0 +1,285 @@
+import * as T from 'three'
+import { addField } from './field'
+import { addArchitecture, texture } from './architecture'
+import { addBowl } from './bowl'
+import { addTowers } from './towers'
+import { findBay, seatPosition, xyz } from './venue'
+
+const clamp = T.MathUtils.clamp
+const lerp = T.MathUtils.lerp
+const smooth = x => x*x*(3-2*x)
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+function daylight(scene) {
+  const sun = new T.DirectionalLight(0xfff5e5,2.1)
+  sun.position.set(-80,140,-45)
+  scene.add(sun,new T.HemisphereLight(0xffffff,0x9cacc2,1.65))
+  const shadow = texture(512,512,ctx=>{
+    const gradient=ctx.createRadialGradient(256,256,0,256,256,256)
+    for(const [r,a] of [[0,.54],[.69,.52],[.746,.36],[.78,.22],[.84,.055],[.89,0],[1,0]]){
+      gradient.addColorStop(r,'rgba(23,40,64,'+a+')')
+    }
+    ctx.fillStyle=gradient
+    ctx.fillRect(0,0,512,512)
+  })
+  const plane=new T.Mesh(new T.PlaneGeometry(386,364),new T.MeshBasicMaterial({transparent:true,map:shadow,depthWrite:false}))
+  plane.rotation.x=-Math.PI/2
+  plane.position.set(7,-1.2,6)
+  scene.add(plane)
+  // Make a wraparound sky, including a thin layer of high clouds.
+  const sky = texture(2048,512,(ctx,w,h)=>{
+    const grad=ctx.createLinearGradient(0,0,0,h)
+    grad.addColorStop(0,'#1973c2')
+    grad.addColorStop(.56,'#72b3e9')
+    grad.addColorStop(.86,'#c4e1f8')
+    grad.addColorStop(1,'#f0f2f4')
+    ctx.fillStyle=grad
+    ctx.fillRect(0,0,w,h)
+    let seed=384
+    const random=()=> (seed=seed*16807%2147483647)/2147483647
+    for(let i=0;i<70;i++){
+      const x=random()*w, y=180+random()*315
+      for(let j=0;j<95;j++){
+        const dx=(random()-.5)*160, dy=(random()-.5)*46*(1-Math.abs(dx/90))
+        const r=7+random()*19
+        const g=ctx.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r)
+        g.addColorStop(0,'rgba(255,255,255,.12)')
+        g.addColorStop(1,'rgba(255,255,255,0)')
+        ctx.fillStyle=g
+        ctx.fillRect(x+dx-r,y+dy-r,r*2,r*2)
+      }
+    }
+  })
+  sky.wrapT = T.ClampToEdgeWrapping
+  sky.repeat.y=2
+  sky.offset.y=-1
+  const dome = new T.Mesh(new T.SphereGeometry(990,60,32),new T.MeshBasicMaterial({map:sky,side:T.BackSide,transparent:true,depthWrite:false}))
+  dome.renderOrder = -5
+  scene.add(dome)
+  return dome
+}
+
+export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
+  const renderer = new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(35,1,.075,2000)
+  const dome=daylight(scene)
+  addField(scene)
+  addArchitecture(scene)
+  const bowl=addBowl(scene)
+  addTowers(scene)
+  const ray = new T.Raycaster()
+  let w,h,raf,needPreview=true
+  let selected, row, seat, pov=false, progress=0, start=0, target=0, previous=0
+  let yaw, elevation, zoom, pan, tilt, lens
+  const buttons = []
+  const previewCtx = preview.getContext('2d')
+  const resize = new ResizeObserver(() => { needPreview=true; invalidate() })
+  resize.observe(canvas)
+  function invalidate() {
+    if(!raf) raf=requestAnimationFrame(render)
+  }
+  function reset() {
+    if(!pov) {
+      yaw=-.44
+      elevation=.675
+      zoom=1
+    }
+    pan=0
+    tilt=0
+    lens=1
+    invalidate()
+  }
+  reset()
+  function pinLayout(){
+    pins.replaceChildren()
+    buttons.length=0
+    const featured = ['M3','N9','M14','N20','Q26','M31','N35','M51','M56'].map(findBay)
+    for(const b of [selected,...featured]){
+      if(buttons.some(([bay])=>Math.cos(b.angle-bay.angle)>.923))continue
+      const el = document.createElement('button')
+      el.type='button'
+      el.className='pin'+(b===selected?' picked':'')
+      el.textContent=money(b.price)
+      el.setAttribute('aria-label', b===selected?'View from section '+b.id:'Select section '+b.id+', '+el.textContent+' per ticket')
+      el.title = b.id+' · '+b.stand
+      el.addEventListener('click',()=> b===selected ? onView(true) : onSelect(b))
+      const pos = new T.Vector3(...xyz(b.radius+(b.letter==='M'?8:2),b.height+3,b.angle))
+      buttons.push([b,el,pos])
+      pins.append(el)
+    }
+  }
+  function positionPins(){
+    const placed=[]
+    for(const [,el,position] of buttons) {
+      const p=position.clone().project(camera)
+      const x=(.5+p.x/2)*w, y=(.5-p.y/2)*h
+      const small = w<560
+      const outside=x<30 || x>w-30 || y<36 || y>h+5
+      const near=placed.some(([u,v])=>Math.abs(u-x)<(small?53:82) && Math.abs(v-y)<(small?38:58))
+      el.hidden=outside||near
+      if(el.hidden)continue
+      placed.push([x,y])
+      el.style.left=x+'px'
+      el.style.top=y+'px'
+    }
+  }
+  function seatCamera(){
+    const point=seatPosition(selected,row,seat)
+    const eye = new T.Vector3(...point.xyz)
+    eye.y += 1.95
+    const dir = Math.atan2(eye.x,eye.z) + pan
+    const pitch = Math.atan2(eye.y, Math.hypot(eye.x,eye.z)) + tilt
+    const look = new T.Vector3(-Math.sin(dir)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(dir)*Math.cos(pitch))
+    return {eye,look}
+  }
+  function pose(t,aspect,isPreview=false){
+    const {eye,look}=seatCamera()
+    const d=640/zoom
+    const pole=new T.Vector3(d*Math.cos(elevation)*Math.sin(yaw),d*Math.sin(elevation)+14,d*Math.cos(elevation)*Math.cos(yaw))
+    const center = new T.Vector3(0,14,0)
+    const seatTarget=eye.clone().addScaledVector(look,90)
+    const travel = smooth(clamp((t-.38)/.62,0,1))
+    // Approach from inside the bowl to stay clear of the roof and hospitality decks.
+    camera.position.copy(pole).lerp(new T.Vector3(eye.x*.44,69,eye.z*.44),smooth(clamp(t/.62,0,1))).lerp(eye,travel)
+    camera.lookAt(center.lerp(seatTarget,smooth(t)))
+    camera.aspect=aspect
+    const opening=Math.max(331/aspect,291)
+    const fullFov=T.MathUtils.radToDeg(2*Math.atan(opening/1280))
+    const seatFov = clamp(94/aspect,37,73)/(isPreview ? 1 : lens)
+    camera.fov = lerp(fullFov,seatFov,t)
+    camera.near = t<.76 ? 1 : .06
+    camera.updateProjectionMatrix()
+    dome.position.copy(camera.position)
+    dome.visible=t>.48
+    dome.material.opacity=clamp((t-.48)*4,0,1)
+    bowl.details.visible=t>.63
+    bowl.marker.visible=t===0
+    renderer.render(scene,camera)
+  }
+  function render(time){
+    raf=0
+    if(!selected)return
+    w=canvas.clientWidth
+    h=canvas.clientHeight
+    if(!w||!h)return
+    if(progress!==target){
+      const t=clamp((time-start)/1050,0,1)
+      progress=reduced.matches||t>=1 ? target : lerp(previous,target,smooth(t))
+      if(progress!==target)invalidate()
+    }
+    const dpr=Math.min(2,Math.max(1.5,window.devicePixelRatio))
+    const width=Math.round(dpr*w),height=Math.round(dpr*h)
+    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
+    if(needPreview){
+      const pw=preview.clientWidth, ph=preview.clientHeight
+      if(pw&&ph){
+        const ratio=pw/ph
+        const sw=Math.min(width,height*ratio),sh=sw/ratio
+        renderer.setViewport(0,0,sw,sh)
+        pose(1,ratio,true)
+        preview.width=Math.round(pw*2)
+        preview.height=Math.round(ph*2)
+        previewCtx.drawImage(canvas,0,height-sh,sw,sh,0,0,preview.width,preview.height)
+        renderer.setViewport(0,0,width,height)
+        needPreview=false
+      }
+    }
+    pose(progress,w/h)
+    pins.hidden=progress>0
+    if(!progress)positionPins()
+  }
+
+  function setView(next){
+    if(next===pov)return
+    pov=next
+    target=next?1:0
+    start=performance.now()
+    previous=progress
+    pan=tilt=0
+    lens=1
+    invalidate()
+  }
+  function choose(b,r,s){
+    const changed=b!==selected
+    if(!changed && r===row && s===seat)return
+    selected=b
+    row=r
+    seat=s
+    bowl.select(b)
+    if(changed)pinLayout()
+    pan=tilt=0
+    needPreview=true
+    invalidate()
+  }
+  function magnify(factor){
+    if(pov)lens=clamp(lens*factor,.8,3)
+    else zoom=clamp(zoom*factor,.76,2.33)
+    invalidate()
+  }
+  function drag(dx,dy){
+    if(pov){
+      pan+=dx*.0028/lens
+      tilt=clamp(tilt-dy*.0028/lens,-1.12,.88)
+    }else{
+      yaw-=dx*.007
+      elevation=clamp(elevation+dy*.005,.26,1.52)
+    }
+    invalidate()
+  }
+  function sectionUnder(e){
+    if(progress>0 || !w)return null
+    const box=canvas.getBoundingClientRect()
+    ray.setFromCamera(new T.Vector2(2*(e.clientX-box.left)/w-1,1-2*(e.clientY-box.top)/h),camera)
+    return bowl.hit(ray)
+  }
+  const pointers=new Map()
+  let moved=0
+  canvas.onpointerdown=e=>{
+    if(e.button!==0)return
+    canvas.setPointerCapture(e.pointerId)
+    if(!pointers.size)moved=0
+    pointers.set(e.pointerId,e)
+    canvas.style.cursor='grabbing'
+  }
+  canvas.onpointermove=e=>{
+    const old=pointers.get(e.pointerId)
+    if(!old){
+      if(!pointers.size)canvas.style.cursor=sectionUnder(e)?.price?'pointer':'grab'
+      return
+    }
+    pointers.set(e.pointerId,e)
+    const other=[...pointers.values()].find(v=>v!==e)
+    if(other) {
+      const distance=pt=>Math.hypot(other.clientX-pt.clientX,other.clientY-pt.clientY)
+      magnify(Math.max(1,distance(e))/Math.max(1,distance(old)))
+      moved=10
+    }else{
+      const dx=e.clientX-old.clientX,dy=e.clientY-old.clientY
+      moved+=Math.abs(dx)+Math.abs(dy)
+      if(moved>3)drag(dx,dy)
+    }
+  }
+  canvas.onpointercancel=e=>{pointers.delete(e.pointerId); moved=10}
+  canvas.onpointerup=e=>{
+    pointers.delete(e.pointerId)
+    canvas.style.cursor='grab'
+    if(moved>4)return
+    const b=sectionUnder(e)
+    if(b?.price) b===selected ? onView(true):onSelect(b)
+  }
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault()
+    magnify(Math.exp(-clamp(e.deltaY,-100,100)*.002))
+  },{passive:false})
+  canvas.onkeydown=e=>{
+    const moves={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,24],ArrowDown:[0,-24]}
+    if(moves[e.key])drag(...moves[e.key])
+    else if(e.key==='+'||e.key==='=')magnify(1.2)
+    else if(e.key==='-')magnify(1/1.2)
+    else if(e.key==='Home')reset()
+    else return
+    e.preventDefault()
+  }
+  return {choose, setView, reset, magnify, refresh(){pinLayout(); needPreview=true;invalidate()}}
+}

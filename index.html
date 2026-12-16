@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="theme-color" content="#f4f7fb"/>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <title>Seatwise · Australia vs New Zealand at the MCG</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/mark.svg" width="38" height="38" alt="">Seatwise</div>
+  <ol class="steps" aria-label="Booking progress">
+    <li aria-current="step"><span>1</span>Select seats</li>
+    <li><span>2</span>Checkout</li>
+    <li><span>3</span>Confirmation</li>
+  </ol>
+  <div class="utilities">
+    <label class="currency"><i data-lucide="globe-2"></i><span id="currency-label">AUD</span><i data-lucide="chevron-down"></i>
+      <select id="currency" aria-label="Display currency"><option>AUD</option><option>GBP</option><option>USD</option><option>NZD</option></select>
+    </label>
+    <button id="help" aria-label="Help"><i data-lucide="circle-help"></i><span>Help</span></button>
+  </div>
+</header>
+<main>
+  <section class="stage" aria-label="Interactive seating map">
+    <div class="event">
+      <div class="kicker"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M3.2 14.2 13 4.5a2 2 0 0 1 2.8 0l3.6 3.6a2 2 0 0 1 0 2.8l-9.8 9.7a2 2 0 0 1-2.8 0L3.2 17a2 2 0 0 1 0-2.8ZM17.2 3.5 20.4.4a1 1 0 0 1 1.4 0l1.8 1.8a1 1 0 0 1 0 1.4l-3.1 3.2z"/><circle cx="18.9" cy="19.4" r="3.2" fill="currentColor"/></svg>Boxing Day Test <b>·</b> Day 1</div>
+      <h1>Australia <span>vs</span> New Zealand</h1>
+      <div class="meta">
+        <span><i data-lucide="map-pin"></i>Melbourne Cricket Ground</span>
+        <span><i data-lucide="calendar-days"></i>Sat, 26 Dec 2026 <em>·</em> 10:30 am</span>
+      </div>
+    </div>
+    <div class="arena">
+      <canvas tabindex="0" id="map" aria-label="3D view of the Melbourne Cricket Ground. Drag or use arrow keys to rotate. Use plus and minus to zoom."></canvas>
+      <div id="pins"></div>
+      <div id="loading"><img src="/mark.svg" width="40" height="40" alt="">Loading stadium…</div>
+    </div>
+    <div class="tools">
+      <div class="touch-hint"><i data-lucide="rotate-3d"></i><span>Drag to rotate</span></div>
+      <div class="switch" role="group" aria-label="Camera mode">
+        <button id="overview" aria-pressed="true"><i data-lucide="box"></i>Stadium</button>
+        <button id="perspective" aria-pressed="false"><i data-lucide="eye"></i>Seat view</button>
+      </div>
+      <div class="map-tools">
+        <div class="zoom">
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
+        </div>
+        <button id="reset" title="Reset camera" aria-label="Reset camera"><i data-lucide="rotate-ccw"></i></button>
+        <button id="expand" title="Expand viewer" aria-label="Expand viewer"><i data-lucide="maximize"></i></button>
+      </div>
+    </div>
+    <div id="seat-caption" hidden></div>
+  </section>
+  <aside aria-label="Ticket reservation">
+    <section id="selection" class="step">
+      <div class="between">
+        <h2>Select seats</h2>
+        <div class="quantity" role="group" aria-label="Number of tickets">
+          <button id="less" aria-label="Remove a ticket"><i data-lucide="minus"></i></button>
+          <output id="count" aria-label="Tickets">2</output>
+          <button id="more" aria-label="Add a ticket"><i data-lucide="plus"></i></button>
+        </div>
+      </div>
+      <button class="preview" aria-label="View from seat">
+        <canvas id="preview"></canvas>
+        <span class="view-title"><i data-lucide="eye"></i>View from seat</span>
+        <i data-lucide="expand"></i>
+      </button>
+      <div class="fields">
+        <label>Section<span class="field"><select id="bay"></select><span id="bay-text"></span><i data-lucide="chevron-down"></i></span></label>
+        <label>Row<span class="field"><select id="row"></select><span id="row-text"></span><i data-lucide="chevron-down"></i></span></label>
+      </div>
+      <div class="seatplan">
+        <div class="pitch"><span>Pitch</span></div>
+        <div id="chairs" aria-label="Seats by row"></div>
+        <div class="legend">
+          <span><b></b>Available</span>
+          <span><b class="chosen"></b>Selected</span>
+          <span><b class="taken"></b>Unavailable</span>
+        </div>
+      </div>
+      <div class="summary">
+        <div class="between ticket"><span><i data-lucide="armchair"></i><span id="which"></span></span><span id="unit"></span></div>
+        <div class="between total"><span>Total</span><strong class="sum" aria-live="polite"></strong></div>
+      </div>
+      <button class="cta" id="checkout">Continue to checkout<i data-lucide="arrow-right"></i></button>
+    </section>
+    <section id="details" class="step" hidden>
+      <div class="between"><h2>Checkout</h2><button class="link edit"><i data-lucide="pencil"></i>Edit seats</button></div>
+      <div class="receipt"></div>
+      <form id="order">
+        <h3>Contact details</h3>
+        <label>Name<input name="name" placeholder="Full name" autocomplete="name" required maxlength="80" pattern=".*\S.*"></label>
+        <label>Email<input type="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="160" required></label>
+        <div class="notice"><i data-lucide="info"></i><span>Demo checkout. Your details stay in this tab. No seats will be held and no payment will be taken.</span></div>
+        <div class="between total"><span>Total</span><strong class="sum"></strong></div>
+        <button class="cta">Confirm demo booking<i data-lucide="arrow-right"></i></button>
+      </form>
+    </section>
+    <section id="done" class="step" hidden>
+      <div class="success"><i data-lucide="check"></i></div>
+      <h2>Demo booking complete</h2>
+      <div class="receipt"></div>
+      <p>You’ve tried the full booking flow. No tickets were issued and no payment was taken.</p>
+      <button class="cta" id="again">Start a new booking<i data-lucide="arrow-right"></i></button>
+    </section>
+  </aside>
+</main>
+<dialog id="instructions" aria-labelledby="help-title">
+  <div class="between"><h2 id="help-title">Choosing your seats</h2><button id="close" aria-label="Close"><i data-lucide="x"></i></button></div>
+  <h3>Explore the ground</h3><p>Drag to rotate. Pinch, scroll or use the zoom buttons to move closer. The price markers show a selection of bays. Pick any public bay in the Section menu.</p>
+  <h3>Sit together</h3><p>Choose up to six tickets. Tap an available seat to move your group together, or change the row using the menu. The grid shows five rows at a time.</p>
+  <h3>Check the view</h3><p>Tap the preview to fly to the first selected seat. Drag to look around. Choose Stadium to return.</p>
+  <p class="fine">This demo uses an approximate 3D model based on the <a href="https://www.mcg.org.au/plan-a-visit/seating-and-ticket-information/seating-maps" target="_blank" rel="noreferrer">MCG seating plan</a>. Sightlines, seat numbers, prices, currency conversions and availability are illustrative. For official tickets visit the <a href="https://www.mcg.org.au/events/2026/december/boxing-day-test-day-1-australia-v-new-zealand" target="_blank" rel="noreferrer">MCG event page</a>.</p>
+</dialog>
+<div role="status" id="message" hidden></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
