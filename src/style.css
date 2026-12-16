@@ -71,7 +71,7 @@ h1 span{color:#657082;font-weight:540;font-size:.84em;letter-spacing:-.045em;mar
 .locked #pins{display:none}
 .tools{position:absolute;bottom:clamp(24px,4vh,52px);left:var(--gutter);right:clamp(21px,2.4vw,45px);z-index:3;height:52px;pointer-events:none}
 .tools>*{pointer-events:auto}
-.touch-hint{font-size:13px;color:#637084}
+.touch-hint{font-size:13px;color:#637084;pointer-events:none}
 .touch-hint svg{height:20px;width:20px}
 .map-tools{gap:10px}
 .map-tools button,.zoom,.switch{background:white;box-shadow:var(--lift);border:1px solid #e1e6ee}
@@ -98,6 +98,10 @@ h1 span{color:#657082;font-weight:540;font-size:.84em;letter-spacing:-.045em;mar
 #seat-caption span{padding:7px 11px}
 #seat-caption button{height:32px;width:32px;border-radius:50%;background:#fff2}
 #seat-caption button:hover{background:#fff4}
+#seat-caption #return-seat{width:auto;border-radius:18px;padding:0 11px;font-size:12px;font-weight:600}
+#seat-caption:has(#return-seat:not([hidden])){gap:0;max-width:95%}
+.chair-hint{position:absolute;transform:translate(-50%,calc(-100% - 14px));background:#0e1936eb;color:white;padding:9px 13px;border-radius:12px;box-shadow:0 3px 12px #091b3433;font-weight:560;white-space:nowrap;font-size:13px;pointer-events:none;z-index:4}
+#map:active{cursor:grabbing}
 .pov:not(.full) .stage{margin-right:clamp(18px,2vw,35px)}
 aside{align-self:center;position:relative;z-index:2;padding:clamp(18px,3.2vh,42px) 0;max-width:100%}
 .step{background:#fff;border-radius:22px;border:1px solid #e1e5ec;box-shadow:0 8px 35px #2c44600a,0 2px 5px #23395a05;display:flex;flex-direction:column;gap:clamp(16px,2.55vh,27px);padding:clamp(22px,1.8vw,30px)}

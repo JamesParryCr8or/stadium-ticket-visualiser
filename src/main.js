@@ -14,6 +14,7 @@ const icons = {Globe2, ChevronDown, CircleHelp, MapPin, CalendarDays, Rotate3d,
 createIcons({icons})
 let selected = findBay('M14'), row=9, seats=[7,8], currency='AUD', stage=0, seatView=false, viewer, toast
 let focusSeat=7
+let inspecting=false
 const rates = {AUD:1, GBP:.51, USD:.66, NZD:1.1}
 const money = (n,decimals=0) => (currency==='GBP'?'£':'$') + (Math.round(n*rates[currency]*100)/100).toFixed(decimals)
 const summary = () => 'Row '+rowName(row)+' · Seat'+(seats.length>1?'s ':' ')+seats.join(', ')
@@ -59,23 +60,7 @@ function drawRows(){
       el.title='Row '+rowName(r)+', seat '+n+(busy?' (unavailable)':'')
       el.setAttribute('aria-label',el.title)
       el.textContent=n
-      el.onclick=()=>{
-        if(chosen) {
-          focusSeat=n
-          showSeat()
-          setView(true)
-          return
-        }
-        const group=groupAt(selected,r,seats.length,n,true)
-        if(!group){
-          note('There’s no space for '+seats.length+' together at '+key+'. Try another seat.')
-          return
-        }
-        row=r
-        seats=group
-        focusSeat=n
-        update()
-      }
+      el.onclick=()=>jumpTo({bay:selected,row:r,number:n})
       line.append(el)
     }
     line.append(letter.cloneNode(true))
@@ -83,9 +68,43 @@ function drawRows(){
   }
   if(focused)root.querySelector('[data-key="'+focused+'"]')?.focus({preventScroll:true})
 }
+function labelFor({bay,row,number}){
+  return bay.id+' · Row '+rowName(row)+' · Seat '+number
+}
+function groupFor({bay,row:r,number}){
+  if(bay===selected && r===row && seats.includes(number))return seats
+  return groupAt(bay,r,seats.length,number,true)
+}
+function seatHint(place){
+  return labelFor(place)+(groupFor(place)?'':' · View only')
+}
+function jumpTo(place){
+  if(stage)return
+  const {bay,row:r,number}=place
+  const group=groupFor(place)
+  if(group){
+    selected=bay
+    row=r
+    seats=group
+    focusSeat=number
+    update()
+  }else if(viewer){
+    // Leave the order and its thumbnail intact while exploring a view-only chair.
+    inspecting=true
+    $('#seat-caption span').textContent=labelFor(place)
+    $('#prev-seat').hidden=$('#next-seat').hidden=true
+    $('#return-seat').hidden=false
+    viewer.choose(bay,r,number,true)
+    note((available(bay,r,number)?'Your group won’t fit here.':'This seat is unavailable.')+' Preview only. Your tickets are unchanged.')
+  }
+  setView(true)
+}
 function showSeat(){
+  if(inspecting)$('#message').hidden=true
+  inspecting=false
+  $('#return-seat').hidden=true
   if(!seats.includes(focusSeat))focusSeat=seats[0]
-  $('#seat-caption span').textContent=selected.id+' · Row '+rowName(row)+' · Seat '+focusSeat
+  $('#seat-caption span').textContent=labelFor({bay:selected,row,number:focusSeat})
   $('#prev-seat').hidden=$('#next-seat').hidden=seats.length<2
   $('.view-title span').textContent='View from seat '+focusSeat
   $('.preview').setAttribute('aria-label','View from '+$('#seat-caption span').textContent)
@@ -97,6 +116,7 @@ function compareSeat(delta){
 }
 $('#prev-seat').onclick=()=>compareSeat(-1)
 $('#next-seat').onclick=()=>compareSeat(1)
+$('#return-seat').onclick=showSeat
 function update() {
   $('#count').value=seats.length
   $('#less').disabled=seats.length===1
@@ -128,13 +148,14 @@ function changeBay(bay) {
   update()
 }
 function setView(yes) {
-  if(!viewer)return
+  if(!viewer){seatView=yes;return}
+  if(!yes && inspecting)showSeat()
   seatView=yes
   document.body.classList.toggle('pov',yes)
   $('#overview').setAttribute('aria-pressed',!yes)
   $('#perspective').setAttribute('aria-pressed',yes)
   $('#seat-caption').hidden=!yes
-  $('.touch-hint span').textContent=yes?'Drag to look around':'Drag to rotate'
+  $('.touch-hint span').textContent=yes?(stage?'Drag to look around':'Drag to look · Click a seat to jump'):'Drag to rotate'
   viewer.setView(yes)
   if(yes&&innerWidth<940)window.scrollTo({top:0,behavior:'instant'})
 }
@@ -148,7 +169,9 @@ function expand(){
   createIcons({icons})
 }
 function step(index) {
+  if(inspecting)showSeat()
   stage=index
+  if(seatView)$('.touch-hint span').textContent=stage?'Drag to look around':'Drag to look · Click a seat to jump'
   document.body.classList.toggle('locked',!!stage)
   $$('.step').forEach((el,i)=>el.hidden=stage!==i)
   $$('.steps li').forEach((li,i)=>{
@@ -179,7 +202,7 @@ $('#currency').onchange=e=>{
 $('#help').onclick=()=>$('#instructions').showModal()
 $('#close').onclick=()=>$('#instructions').close()
 $('#instructions').onclick=e=>{if(e.target===$('#instructions') && !$('#instructions').matches(':hover'))$('#instructions').close()}
-$('.preview').onclick=()=>{if(seatView)viewer?.reset();setView(true)}
+$('.preview').onclick=()=>{if(inspecting)showSeat();if(seatView)viewer?.reset();setView(true)}
 $('#overview').onclick=()=>setView(false)
 $('#perspective').onclick=()=>setView(true)
 $('#zoom-in').onclick=()=>viewer?.magnify(1.2)
@@ -212,8 +235,9 @@ $('#again').onclick=()=>{
 populate()
 update()
 import('./viewer').then(({createViewer})=>{
-  viewer=createViewer({canvas:$('#map'),pins:$('#pins'),preview:$('#preview'),onSelect:changeBay,onView:setView,money})
+  viewer=createViewer({canvas:$('#map'),pins:$('#pins'),preview:$('#preview'),onSelect:changeBay,onView:setView,onSeat:jumpTo,seatHint,money})
   update()
+  if(seatView)setView(true)
   requestAnimationFrame(()=>$('#loading').hidden=true)
 }).catch(error=>{
   console.error(error)

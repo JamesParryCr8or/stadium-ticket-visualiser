@@ -59,7 +59,7 @@ function daylight(scene) {
   return dome
 }
 
-export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
+export function createViewer({canvas, pins, preview, onSelect, onView, onSeat, seatHint, money}) {
   const renderer = new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(35,1,.075,2000)
@@ -69,6 +69,11 @@ export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
   const bowl=addBowl(scene)
   addTowers(scene)
   const ray = new T.Raycaster()
+  const hint = document.createElement('div')
+  hint.className='chair-hint'
+  hint.hidden=true
+  canvas.after(hint)
+  let hoverFrame=0, previewOnly=false
   let w,h,raf,needPreview=true
   let selected, row, seat, pov=false, progress=0, start=0, target=0, previous=0
   let yaw, elevation, zoom, pan, tilt, lens
@@ -77,6 +82,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
   const resize = new ResizeObserver(() => { needPreview=true; invalidate() })
   resize.observe(canvas)
   function invalidate() {
+    clearHover()
     if(!raf) raf=requestAnimationFrame(render)
   }
   function reset() {
@@ -171,7 +177,7 @@ export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
     const dpr=Math.min(2,Math.max(1.5,window.devicePixelRatio))
     const width=Math.round(dpr*w),height=Math.round(dpr*h)
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
-    if(needPreview){
+    if(needPreview&&!previewOnly){
       const pw=preview.clientWidth, ph=preview.clientHeight
       if(pw&&ph){
         const ratio=pw/ph
@@ -200,9 +206,10 @@ export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
     lens=1
     invalidate()
   }
-  function choose(b,r,s){
+  function choose(b,r,s,inspect=false){
     const changed=b!==selected
-    if(!changed && r===row && s===seat)return
+    if(!changed && r===row && s===seat && inspect===previewOnly)return
+    previewOnly=inspect
     selected=b
     row=r
     seat=s
@@ -227,25 +234,51 @@ export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
     }
     invalidate()
   }
-  function sectionUnder(e){
-    if(progress>0 || !w)return null
+  function pick(e){
+    if(!w || progress!==target || document.body.classList.contains('locked'))return
     const box=canvas.getBoundingClientRect()
+    ray.near=camera.near
     ray.setFromCamera(new T.Vector2(2*(e.clientX-box.left)/w-1,1-2*(e.clientY-box.top)/h),camera)
-    return bowl.hit(ray)
+    if(pov)return bowl.chairAt(ray)
+    const bay=bowl.hit(ray)
+    if(bay?.price)return {bay}
+  }
+  function clearHover(){
+    cancelAnimationFrame(hoverFrame)
+    hoverFrame=0
+    hint.hidden=true
+    canvas.style.cursor=''
+  }
+  function hover(e){
+    if(hoverFrame || e.pointerType==='touch')return
+    hoverFrame=requestAnimationFrame(()=>{
+      hoverFrame=0
+      const hit=pick(e)
+      canvas.style.cursor=hit?'pointer':'grab'
+      hint.hidden=!hit?.number
+      if(hint.hidden)return
+      hint.textContent=seatHint(hit)
+      const rect=canvas.getBoundingClientRect()
+      const half=hint.offsetWidth/2+6
+      hint.style.left=clamp(e.clientX-rect.left,half,w-half)+'px'
+      hint.style.top=Math.max(48,e.clientY-rect.top)+'px'
+    })
   }
   const pointers=new Map()
   let moved=0
+  canvas.onpointerleave=clearHover
   canvas.onpointerdown=e=>{
     if(e.button!==0)return
+    clearHover()
     canvas.setPointerCapture(e.pointerId)
-    if(!pointers.size)moved=0
+    moved=pointers.size?Infinity:0
     pointers.set(e.pointerId,e)
     canvas.style.cursor='grabbing'
   }
   canvas.onpointermove=e=>{
     const old=pointers.get(e.pointerId)
     if(!old){
-      if(!pointers.size)canvas.style.cursor=sectionUnder(e)?.price?'pointer':'grab'
+      if(!pointers.size)hover(e)
       return
     }
     pointers.set(e.pointerId,e)
@@ -257,16 +290,21 @@ export function createViewer({canvas, pins, preview, onSelect, onView, money}) {
     }else{
       const dx=e.clientX-old.clientX,dy=e.clientY-old.clientY
       moved+=Math.abs(dx)+Math.abs(dy)
-      if(moved>3)drag(dx,dy)
+      if(moved>4)drag(dx,dy)
     }
   }
-  canvas.onpointercancel=e=>{pointers.delete(e.pointerId); moved=10}
+  canvas.onpointercancel=e=>{pointers.delete(e.pointerId); moved=10;clearHover()}
   canvas.onpointerup=e=>{
+    const last=pointers.get(e.pointerId)
+    if(!last)return
     pointers.delete(e.pointerId)
-    canvas.style.cursor='grab'
-    if(moved>4)return
-    const b=sectionUnder(e)
-    if(b?.price) b===selected ? onView(true):onSelect(b)
+    clearHover()
+    if(pointers.size || moved+Math.hypot(e.clientX-last.clientX,e.clientY-last.clientY)>4)return
+    const hit=pick(e)
+    if(!hit)return
+    if(hit.number)onSeat(hit)
+    else if(hit.bay===selected)onView(true)
+    else onSelect(hit.bay)
   }
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {bays, step, xyz, seatPosition} from './venue'
-import {Panels, Beams, texture, shade} from './architecture'
+import {bays, step, xyz, seatPosition} from './venue.js'
+import {Panels, Beams, texture, shade} from './architecture.js'
 
 function seatPattern() {
   return texture(512, 512, ctx=>{
@@ -120,6 +120,7 @@ export function addBowl(scene) {
   }
   const seats=tiers.mesh({map:seatPattern()})
   const details = new T.Group()
+  const labelMap=seatNumbers()
   scene.add(seats,details,structure.mesh(),stairs.mesh({map:steps}),boards.mesh({map:ribbon()}),rails.mesh())
 
   const selection = new Panels()
@@ -127,7 +128,7 @@ export function addBowl(scene) {
   const marker = selection.mesh({transparent:true,opacity:.84,depthTest:false,depthWrite:false})
   marker.renderOrder=3
   scene.add(marker)
-  let lastBay
+  let lastBay, pickChair
   function select(bay) {
     if (bay===lastBay) return
     lastBay=bay
@@ -143,11 +144,12 @@ export function addBowl(scene) {
       item.dispose?.()
       details.remove(item)
     }
-    buildNearSeats(bay,details)
+    pickChair=buildNearSeats(bay,details,labelMap)
   }
 
   return {
     select, marker, details, seats,
+    chairAt: ray => pickChair?.(ray),
     hit: ray => {
       const front = ray.intersectObject(seats,false)[0]
       if (front) return ids[Math.floor(front.faceIndex / 2)]
@@ -176,10 +178,8 @@ function shellGeometry() {
   return geo
 }
 
-function buildNearSeats(bay, group) {
-  // Full chairs close to the camera. The textured distant tiers share this spacing.
-  const steps=new Panels(), chairs=new Beams(), labels=new Panels(), shells=[]
-  const numbers=texture(2304,128,(ctx,w,h)=>{
+function seatNumbers(){
+  return texture(2304,128,(ctx,w,h)=>{
     ctx.fillStyle='#f3f6fa'
     ctx.font='bold 70px Arial'
     ctx.textAlign='center'
@@ -193,6 +193,12 @@ function buildNearSeats(bay, group) {
       ctx.fillText(i+1,x,89)
     }
   })
+}
+
+export function buildNearSeats(bay, group, numbers) {
+  // Full chairs close to the camera. The textured distant tiers share this spacing.
+  const steps=new Panels(), chairs=new Beams(), labels=new Panels(), shells=[]
+  const locations=[], frameSeats=[]
   for (const b of bays) {
     if(b.letter!==bay.letter || Math.cos(b.angle-bay.angle)<.957) continue
     const a=b.angle-step*.432, c=b.angle+step*.432
@@ -207,9 +213,13 @@ function buildNearSeats(bay, group) {
         const p=(d,h,t=0)=>[x+d*Math.cos(theta)-t*Math.sin(theta),y+.72+h,z+d*Math.sin(theta)+t*Math.cos(theta)]
         const color = shade([0x5690bb,0x639bc7,0x6a9dc2,0x4c84b0][(n+i*3)%4],dark)
         const w = (r-6)*step*.39/b.count
+        const seat={bay:b,row:i,number:n}
+        locations.push(seat)
+        const firstPart=chairs.parts.length
         chairs.add(p(0,.02),p(0,.44),.09,0x44515c)
         chairs.add(p(.02,.42,-w),p(.02,.42,w),.16,color)
         chairs.add(p(.14,.4,-w),p(.14,.4,w),.14,color)
+        for(let k=firstPart;k<chairs.parts.length;k++)frameSeats[k]=seat
         const back=new T.Matrix4().makeRotationY(Math.PI/2-theta)
         back.setPosition(...p(.185,.438))
         shells.push([back,color])
@@ -221,5 +231,17 @@ function buildNearSeats(bay, group) {
   }
   const backs=new T.InstancedMesh(shellGeometry(),new T.MeshPhongMaterial({shininess:23,specular:0x333b46}),shells.length)
   shells.forEach(([m,c],i)=>{backs.setMatrixAt(i,m);backs.setColorAt(i,c)})
-  group.add(steps.mesh(),chairs.mesh(),backs,labels.mesh({map:numbers,alphaTest:.55}))
+  const floor=steps.mesh(), frames=chairs.mesh()
+  const badges=labels.mesh({map:numbers,alphaTest:.55})
+  group.add(floor,frames,backs,badges)
+
+  // Resolve the frontmost visible surface before checking ticket availability.
+  // The numbered badges are two triangles per seat, in the same order as the backs.
+  const surfaces=[backs,badges,frames,floor]
+  return ray=>{
+    const hit=ray.intersectObjects(surfaces,false)[0]
+    if(!hit || hit.object===floor)return
+    if(hit.object===frames)return frameSeats[hit.instanceId]
+    return locations[hit.object===badges ? Math.floor(hit.faceIndex/2) : hit.instanceId]
+  }
 }
